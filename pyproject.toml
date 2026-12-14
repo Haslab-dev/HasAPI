@@ -1,46 +1,55 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=75.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "hasapi"
-version = "0.1.1"
-description = "Modern Python web framework for AI-native APIs (LLM + RAG + Streaming)"
+version = "0.2.0"
+description = "KilatPy (HasAPI) - High-performance, native-accelerated Python Web API + AI-Native framework"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [
-  { name="HasAPI Team", email="team@hasapi.dev" }
+  { name = "HasAPI / KilatPy Team", email = "team@hasapi.dev" }
 ]
 readme = "README.md"
-keywords = ["ai", "api", "fastapi", "rag", "llm", "vector db", "asgi", "websocket"]
+keywords = ["kilatpy", "hasapi", "ai", "api", "fastapi", "rag", "llm", "granian", "rsgi", "asgi", "websocket"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Framework :: AsyncIO",
   "Intended Audience :: Developers",
-  "Operating System :: OS Independent"
+  "Operating System :: OS Independent",
 ]
 
 dependencies = [
-  "httpx>=0.24",
-  "orjson>=3.8",
-  "uvicorn[standard]>=0.20",
-  "uvloop>=0.19; sys_platform != 'win32'",
-  "httptools>=0.6",
-  "pydantic>=2.0",
-  "typing-extensions>=4.5",
-  "python-dotenv>=1.0",
-  "websockets>=11.0",
-  "PyJWT>=2.8.0"
+  "granian>=2.8.0",
+  "orjson>=3.13.0",
+  "uvicorn[standard]>=0.50.0",
+  "uvloop>=0.24.0; sys_platform != 'win32'",
+  "httptools>=0.9.0",
+  "pydantic>=2.14.0",
+  "httpx>=0.29.0",
+  "typing-extensions>=4.15.0",
+  "python-dotenv>=1.2.0",
+  "websockets>=17.0",
+  "PyJWT>=2.15.0",
 ]
 
 [project.optional-dependencies]
-ai = ["openai>=1.0", "anthropic>=0.5"]
-pytorch = ["torch>=2.0"]
-onnx = ["onnxruntime>=1.15"]
-gguf = ["llama-cpp-python>=0.2"]
-vector = ["faiss-cpu>=1.7", "numpy>=1.24"]
-benchmark = ["fastapi>=0.100"]
-all = ["torch>=2.0", "onnxruntime>=1.15", "faiss-cpu>=1.7", "llama-cpp-python>=0.2", "openai>=1.0", "anthropic>=0.5", "numpy>=1.24", "fastapi>=0.100"]
+ai = ["openai>=1.0", "anthropic>=0.40"]
+pytorch = ["torch>=2.5"]
+onnx = ["onnxruntime>=1.20"]
+gguf = ["llama-cpp-python>=0.3"]
+vector = ["faiss-cpu>=1.9", "numpy>=2.0"]
+dev = ["pytest>=9.0", "pytest-asyncio>=1.5.0"]
+benchmark = ["fastapi>=0.168.0", "granian>=2.8.0", "uvicorn[standard]>=0.50.0"]
+all = [
+  "openai>=1.0",
+  "anthropic>=0.40",
+  "numpy>=2.0",
+  "fastapi>=0.168.0",
+  "pytest>=9.0",
+  "pytest-asyncio>=1.5.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/Haslab-dev/HasAPI"
@@ -50,13 +59,16 @@ Issues = "https://github.com/Haslab-dev/HasAPI/issues"
 
 [project.scripts]
 hasapi = "hasapi.cli:main"
+kilatpy = "hasapi.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["hasapi*"]
-exclude = ["examples*", "tests*"]
+include = ["hasapi*", "kilatpy*"]
+exclude = ["examples*", "tests*", "benchmarks*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]

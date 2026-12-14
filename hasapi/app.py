@@ -1,136 +1,252 @@
 """
-HasAPI - High-performance Python API framework
+KilatPy (HasAPI) - High-performance, AI-Native Python Web API Framework.
 
-Features:
-- Cached routing (dict lookups)
-- Pre-bound handlers
-- orjson serialization
-- uvloop + httptools transport
+Native acceleration:
+- Granian RSGI (Rust Hyper + Tokio + PyO3) native HTTP server interface (__rsgi__)
+- ASGI interface (__call__) for Uvicorn / Granian ASGI / httpx testing
+- uvloop + httptools built-in Python transport
+- orjson (Rust) JSON serialization
+- O(1) static route map + per-method segment radix/trie router
 """
 
 from __future__ import annotations
 import asyncio
-import sys
-from typing import List, Callable, Optional, Dict, Any
+import inspect
+from typing import List, Callable, Optional, Dict, Any, Sequence
 
 from .core.engine import ExecutionEngine
-from .core.router import CompiledRoute
+from .core.router import CompiledRoute, CachedRouter
 from .core.request import FastRequest
 from .core.response import (
-    FastJSONResponse, FastHTMLResponse, FastTextResponse,
-    FastStreamingResponse, FastSSEResponse
+    FastResponse,
+    FastJSONResponse,
+    FastHTMLResponse,
+    FastTextResponse,
+    FastRedirectResponse,
+    FastStreamingResponse,
+    FastSSEResponse,
 )
+from .middleware.production import serve_static
 from .transport import create_engine, TransportConfig
+
+
+def _join_paths(prefix: str, path: str) -> str:
+    p1 = prefix.rstrip("/")
+    p2 = path if path.startswith("/") else "/" + path
+    if p2 == "/" and p1:
+        return p1
+    return (p1 + p2) or "/"
+
+
+class RouteGroup:
+    """Modular route group / sub-router (similar to FastAPI APIRouter / Fiber Group)."""
+
+    def __init__(self, prefix: str = "", app: Optional["HasAPI"] = None) -> None:
+        self.prefix = prefix.rstrip("/")
+        self._app = app
+        self._routes: List[tuple] = []
+
+    def route(self, path: str, methods: Optional[List[str]] = None) -> Callable:
+        methods = methods or ["GET"]
+        full_path = _join_paths(self.prefix, path)
+
+        def decorator(handler: Callable) -> Callable:
+            if self._app is not None:
+                self._app._engine.add_route(full_path, handler, methods)
+            else:
+                self._routes.append((full_path, handler, methods))
+            return handler
+
+        return decorator
+
+    def get(self, path: str) -> Callable:
+        return self.route(path, ["GET"])
+
+    def post(self, path: str) -> Callable:
+        return self.route(path, ["POST"])
+
+    def put(self, path: str) -> Callable:
+        return self.route(path, ["PUT"])
+
+    def delete(self, path: str) -> Callable:
+        return self.route(path, ["DELETE"])
+
+    def patch(self, path: str) -> Callable:
+        return self.route(path, ["PATCH"])
+
+    def options(self, path: str) -> Callable:
+        return self.route(path, ["OPTIONS"])
+
+    def head(self, path: str) -> Callable:
+        return self.route(path, ["HEAD"])
+
+    def all(self, path: str) -> Callable:
+        return self.route(path, ["ALL"])
+
+    def group(self, prefix: str) -> "RouteGroup":
+        return RouteGroup(_join_paths(self.prefix, prefix), app=self._app)
 
 
 class HasAPI:
     """
-    High-performance HasAPI application.
-    
-    Usage:
-        from hasapi import HasAPI
-        
-        app = HasAPI()
-        
-        @app.get("/")
-        async def index(request):
-            return {"message": "Hello, World!"}
-        
-        app.run()
+    High-performance KilatPy / HasAPI application.
+
+    Supports:
+    - Granian RSGI native Rust transport (__rsgi__)
+    - ASGI 3.0 transport (__call__)
+    - Built-in uvloop + httptools transport
     """
-    
+
     __slots__ = (
-        'title', 'version', 'debug', 'docs_enabled',
-        '_engine', '_transport_config', '_transport_type',
-        '_startup_handlers', '_shutdown_handlers'
+        "title",
+        "version",
+        "debug",
+        "docs_enabled",
+        "_engine",
+        "_transport_config",
+        "_transport_type",
+        "_startup_handlers",
+        "_shutdown_handlers",
     )
-    
+
     def __init__(
         self,
-        title: str = "HasAPI",
-        version: str = "1.0.0",
+        title: str = "KilatPy",
+        version: str = "0.2.0",
         debug: bool = False,
         docs: bool = True,
-        host: str = '127.0.0.1',
-        port: int = 8000
+        host: str = "127.0.0.1",
+        port: int = 8000,
+        max_body_bytes: int = 10 * 1024 * 1024,
     ):
         self.title = title
         self.version = version
         self.debug = debug
         self.docs_enabled = docs
-        
-        self._engine = ExecutionEngine()
-        self._transport_type = 'python'
+
+        self._engine = ExecutionEngine(max_body_bytes=max_body_bytes)
+        self._transport_type = "granian"
         self._transport_config = TransportConfig(
             host=host,
             port=port,
-            debug=debug
+            debug=debug,
         )
-        
+
         self._startup_handlers: List[Callable] = []
         self._shutdown_handlers: List[Callable] = []
-        
+
         if docs:
             self._setup_docs()
-    
-    def route(self, path: str, methods: List[str] = None) -> Callable:
-        """Register a route"""
+
+    @property
+    def router(self) -> CachedRouter:
+        return self._engine.router
+
+    def use(self, middleware: Callable) -> "HasAPI":
+        """Register a global middleware."""
+        self._engine.add_middleware(middleware)
+        return self
+
+    def add_middleware(self, middleware: Callable) -> "HasAPI":
+        """Alias for use()."""
+        return self.use(middleware)
+
+    def static(self, prefix: str, directory: str, index: str = "index.html") -> "HasAPI":
+        """Serve static files from `directory` at `prefix` with path-traversal protection."""
+        self.use(serve_static(root=directory, prefix=prefix, index=index))
+        return self
+
+    def group(self, prefix: str) -> RouteGroup:
+        """Create a prefixed route group attached to this application."""
+        return RouteGroup(prefix=prefix, app=self)
+
+    def include_router(self, router: RouteGroup, prefix: str = "") -> "HasAPI":
+        """Mount a standalone RouteGroup onto this application."""
+        for path, handler, methods in router._routes:
+            full_path = _join_paths(prefix, path) if prefix else path
+            self._engine.add_route(full_path, handler, methods)
+        return self
+
+    def route(self, path: str, methods: Optional[List[str]] = None) -> Callable:
         if methods is None:
-            methods = ['GET']
-        
+            methods = ["GET"]
+
         def decorator(handler: Callable) -> Callable:
             self._engine.add_route(path, handler, methods)
             return handler
+
         return decorator
-    
+
     def get(self, path: str) -> Callable:
-        """Register GET route"""
-        return self.route(path, ['GET'])
-    
+        return self.route(path, ["GET"])
+
     def post(self, path: str) -> Callable:
-        """Register POST route"""
-        return self.route(path, ['POST'])
-    
+        return self.route(path, ["POST"])
+
     def put(self, path: str) -> Callable:
-        """Register PUT route"""
-        return self.route(path, ['PUT'])
-    
+        return self.route(path, ["PUT"])
+
     def delete(self, path: str) -> Callable:
-        """Register DELETE route"""
-        return self.route(path, ['DELETE'])
-    
+        return self.route(path, ["DELETE"])
+
     def patch(self, path: str) -> Callable:
-        """Register PATCH route"""
-        return self.route(path, ['PATCH'])
-    
+        return self.route(path, ["PATCH"])
+
     def options(self, path: str) -> Callable:
-        """Register OPTIONS route"""
-        return self.route(path, ['OPTIONS'])
-    
+        return self.route(path, ["OPTIONS"])
+
     def head(self, path: str) -> Callable:
-        """Register HEAD route"""
-        return self.route(path, ['HEAD'])
-    
+        return self.route(path, ["HEAD"])
+
+    def all(self, path: str) -> Callable:
+        return self.route(path, ["ALL"])
+
+    def on_error(self, handler: Callable) -> Callable:
+        self._engine.set_error_handler(handler)
+        return handler
+
+    def on_not_found(self, handler: Callable) -> Callable:
+        self._engine.set_not_found_handler(handler)
+        return handler
+
     def on_startup(self, handler: Callable) -> Callable:
-        """Register startup handler"""
         self._startup_handlers.append(handler)
         return handler
-    
+
     def on_shutdown(self, handler: Callable) -> Callable:
-        """Register shutdown handler"""
         self._shutdown_handlers.append(handler)
         return handler
-    
+
+    def on_event(self, event_type: str) -> Callable:
+        if event_type == "startup":
+            return self.on_startup
+        if event_type == "shutdown":
+            return self.on_shutdown
+        raise ValueError(f"Unsupported event_type: {event_type}")
+
+    async def startup(self) -> None:
+        self._engine.compile()
+        for handler in self._startup_handlers:
+            if inspect.iscoroutinefunction(handler):
+                await handler()
+            else:
+                handler()
+
+    async def shutdown(self) -> None:
+        for handler in self._shutdown_handlers:
+            if inspect.iscoroutinefunction(handler):
+                await handler()
+            else:
+                handler()
+
     def _setup_docs(self) -> None:
-        """Setup OpenAPI documentation endpoints"""
-        
-        @self.get('/openapi.json')
+        @self.get("/openapi.json")
         async def openapi_spec(request: FastRequest):
             return self._generate_openapi()
-        
-        @self.get('/docs')
+
+        @self.get("/docs")
         async def swagger_ui(request: FastRequest):
-            html = f'''<!DOCTYPE html>
+            html = f"""<!DOCTYPE html>
 <html>
 <head>
     <title>{self.title} - API Docs</title>
@@ -148,81 +264,122 @@ class HasAPI:
         }});
     </script>
 </body>
-</html>'''
+</html>"""
             return FastHTMLResponse(html)
-    
+
     def _generate_openapi(self) -> Dict[str, Any]:
-        """Generate OpenAPI specification"""
-        paths = {}
-        
+        paths: Dict[str, Any] = {}
         for route in self._engine.get_routes():
-            if route.path.startswith('/openapi') or route.path.startswith('/docs'):
+            if route.path.startswith("/openapi") or route.path.startswith("/docs"):
                 continue
-            
-            path_item = {}
-            for method in route.methods:
+
+            path_item: Dict[str, Any] = {}
+            for method in sorted(route.methods):
                 method_lower = method.lower()
                 path_item[method_lower] = {
-                    'summary': route.handler.__name__,
-                    'responses': {
-                        '200': {
-                            'description': 'Successful response',
-                            'content': {'application/json': {'schema': {'type': 'object'}}}
+                    "summary": route.handler.__name__,
+                    "responses": {
+                        "200": {
+                            "description": "Successful response",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
                         }
-                    }
+                    },
                 }
-                
                 if route.param_names:
-                    path_item[method_lower]['parameters'] = [
+                    path_item[method_lower]["parameters"] = [
                         {
-                            'name': param,
-                            'in': 'path',
-                            'required': True,
-                            'schema': {'type': 'string'}
+                            "name": param,
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string"},
                         }
                         for param in route.param_names
                     ]
-            
             paths[route.path] = path_item
-        
+
         return {
-            'openapi': '3.0.0',
-            'info': {'title': self.title, 'version': self.version},
-            'paths': paths
+            "openapi": "3.0.0",
+            "info": {"title": self.title, "version": self.version},
+            "paths": paths,
         }
-    
-    def run(self, host: str = None, port: int = None) -> None:
-        """Run the application."""
+
+    def run(
+        self,
+        host: Optional[str] = None,
+        port: Optional[int] = None,
+        engine: str = "python",
+        workers: int = 1,
+    ) -> None:
+        """Run the application via native Python (uvloop+httptools), Granian RSGI, or Uvicorn."""
         if host:
             self._transport_config.host = host
         if port:
             self._transport_config.port = port
-        
+
+        self._engine.compile()
+
+        if engine == "uvicorn":
+            import uvicorn
+
+            uvicorn.run(
+                self,
+                host=self._transport_config.host,
+                port=self._transport_config.port,
+                log_level="warning" if not self.debug else "info",
+            )
+            return
+
         transport = create_engine(self._transport_config)
         transport.set_execution_engine(self._engine)
         transport.run()
-    
+
+    async def __rsgi__(self, scope: Any, proto: Any) -> None:
+        """
+        Native Granian RSGI 2.x interface (Rust Hyper + Tokio).
+        Avoids ASGI dict allocations on every request.
+        """
+        if scope.proto == "http":
+            if not self._engine._compiled:
+                self._engine.compile()
+            request = FastRequest.from_rsgi(scope, proto)
+            response = await self._engine.execute(request)
+            if isinstance(response, FastStreamingResponse):
+                await response.send_rsgi(proto)
+            elif isinstance(response, FastResponse):
+                response.send_rsgi(proto)
+            else:
+                FastJSONResponse(response).send_rsgi(proto)
+
+    def __rsgi_init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        self._engine.compile()
+        if self._startup_handlers:
+            loop.run_until_complete(self.startup())
+
+    def __rsgi_del__(self, loop: asyncio.AbstractEventLoop) -> None:
+        if self._shutdown_handlers:
+            loop.run_until_complete(self.shutdown())
+
     async def __call__(self, scope: dict, receive: callable, send: callable) -> None:
-        """ASGI interface for uvicorn compatibility."""
-        if scope['type'] == 'http':
-            self._engine.compile()
+        """ASGI 3.0 interface for Uvicorn, Granian ASGI, and httpx testing."""
+        scope_type = scope["type"]
+        if scope_type == "http":
+            if not self._engine._compiled:
+                self._engine.compile()
             request = FastRequest.from_scope(scope, receive)
             response = await self._engine.execute(request)
             await response(scope, receive, send)
-        
-        elif scope['type'] == 'lifespan':
-            message = await receive()
-            if message['type'] == 'lifespan.startup':
-                for handler in self._startup_handlers:
-                    if asyncio.iscoroutinefunction(handler):
-                        await handler()
-                    else:
-                        handler()
-                await send({'type': 'lifespan.startup.complete'})
-            elif message['type'] == 'lifespan.shutdown':
-                for handler in self._shutdown_handlers:
-                    if asyncio.iscoroutinefunction(handler):
-                        await handler()
-                    else:
-                        handler()
-                await send({'type': 'lifespan.shutdown.complete'})
+        elif scope_type == "lifespan":
+            while True:
+                message = await receive()
+                mtype = message["type"]
+                if mtype == "lifespan.startup":
+                    await self.startup()
+                    await send({"type": "lifespan.startup.complete"})
+                elif mtype == "lifespan.shutdown":
+                    await self.shutdown()
+                    await send({"type": "lifespan.shutdown.complete"})
+                    return
+
+
+# Primary alias matching Kilat Space naming
+KilatPy = HasAPI

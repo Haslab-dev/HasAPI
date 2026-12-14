@@ -1,202 +1,217 @@
 """
-HasAPI Execution Engine - The heart of the hot path
-
-This is where requests become responses. No HTTP concerns here.
-Just: request in -> handler call -> response out
-
-Design:
-- Pre-bound handlers at startup
-- Zero reflection at runtime
-- Minimal async overhead
+KilatPy / HasAPI Execution Engine - Zero-reflection hot path with compiled middleware chain.
 """
 
 from __future__ import annotations
 import asyncio
 import inspect
-from typing import Dict, List, Callable, Any, Optional, Tuple, TYPE_CHECKING
-from functools import partial
-
-import orjson
+from typing import List, Callable, Any, Optional
 
 from .router import CachedRouter, CompiledRoute
 from .request import FastRequest
-from .response import FastJSONResponse, fast_json_response
-
-if TYPE_CHECKING:
-    pass
+from .response import (
+    FastResponse,
+    FastJSONResponse,
+    FastTextResponse,
+    FastStreamingResponse,
+)
+from ..exceptions import HTTPException
 
 
 class ExecutionEngine:
     """
-    Request execution engine - processes requests through handlers.
-    
-    Startup phase:
-    - Compile routes
-    - Bind middleware
-    - Wrap handlers
-    
-    Runtime phase (HOT PATH):
-    - Route lookup (dict)
-    - Handler call (direct)
-    - Response serialization (orjson)
+    Request execution engine.
+    - Startup: compiles static route table, segment trie, and middleware chain.
+    - Runtime: O(1) static route lookup, direct handler call, native orjson serialization.
     """
-    
+
     __slots__ = (
-        'router', 'middleware', '_compiled',
-        '_error_handler', '_not_found_handler'
+        "router",
+        "middleware",
+        "_compiled",
+        "_pipeline",
+        "_error_handler",
+        "_not_found_handler",
+        "max_body_bytes",
     )
-    
-    def __init__(self):
+
+    def __init__(self, max_body_bytes: int = 10 * 1024 * 1024) -> None:
         self.router = CachedRouter()
         self.middleware: List[Callable] = []
         self._compiled = False
+        self._pipeline: Optional[Callable] = None
         self._error_handler: Optional[Callable] = None
         self._not_found_handler: Optional[Callable] = None
-    
+        self.max_body_bytes = max_body_bytes
+
     def add_route(
         self,
         path: str,
         handler: Callable,
-        methods: List[str]
+        methods: List[str],
     ) -> CompiledRoute:
-        """Add route at startup"""
-        if self._compiled:
-            raise RuntimeError("Cannot add routes after compilation")
         return self.router.add_route(path, handler, methods)
-    
+
     def add_middleware(self, middleware: Callable) -> None:
-        """Add middleware at startup"""
-        if self._compiled:
-            raise RuntimeError("Cannot add middleware after compilation")
         self.middleware.append(middleware)
-    
+        if self._compiled:
+            self._build_pipeline()
+
     def set_error_handler(self, handler: Callable) -> None:
-        """Set custom error handler"""
         self._error_handler = handler
-    
+
     def set_not_found_handler(self, handler: Callable) -> None:
-        """Set custom 404 handler"""
         self._not_found_handler = handler
-    
+
+    def _build_pipeline(self) -> None:
+        if not self.middleware:
+            self._pipeline = None
+            return
+
+        async def terminal(req: FastRequest) -> Any:
+            return await self._dispatch_route(req)
+
+        nxt = terminal
+        for mw in reversed(self.middleware):
+            prev_next = nxt
+
+            async def _wrapped(req: FastRequest, _mw=mw, _next=prev_next) -> Any:
+                return await _mw(req, _next)
+
+            nxt = _wrapped
+
+        self._pipeline = nxt
+
     def compile(self) -> None:
-        """
-        Compile engine for runtime.
-        
-        After this:
-        - Routes are frozen
-        - Middleware chain is built
-        - Handlers are wrapped
-        """
         if self._compiled:
             return
-        
         self.router.compile()
+        self._build_pipeline()
         self._compiled = True
-    
+
     async def execute(self, request: FastRequest) -> Any:
-        """
-        Execute request - HOT PATH.
-        
-        This is the core execution loop:
-        1. Route lookup
-        2. Middleware chain
-        3. Handler call
-        4. Response creation
-        """
-        # Route lookup
+        """HOT PATH."""
+        if not self._compiled:
+            self.compile()
+
+        # Check Content-Length limit before touching handler
+        if self.max_body_bytes > 0:
+            cl = request.get_header("content-length") if request._headers_raw or request._headers or request._rsgi_proto else None
+            if cl is not None:
+                try:
+                    if int(cl) > self.max_body_bytes:
+                        return FastJSONResponse(
+                            {"error": "Payload Too Large"}, status=413
+                        )
+                except ValueError:
+                    pass
+
+        if self._pipeline is not None:
+            try:
+                res = await self._pipeline(request)
+                return self._normalize_response(res)
+            except HTTPException as exc:
+                return FastJSONResponse({"detail": exc.detail}, status=exc.status_code)
+            except Exception as e:
+                return await self._handle_error(request, e)
+
+        return await self._dispatch_route(request)
+
+    async def _dispatch_route(self, request: FastRequest) -> Any:
         route, params = self.router.match(request.method, request.path)
-        
         if route is None:
             return await self._handle_not_found(request)
-        
-        # Attach path params to request
+
         request.path_params = params
-        
+
         try:
-            # Call handler directly
-            result = await self._call_handler(route.handler, request)
+            if route.is_async:
+                if route.takes_request:
+                    if route.has_kwargs:
+                        result = await route.handler(request, **params)
+                    else:
+                        result = await route.handler(request)
+                elif route.has_kwargs:
+                    result = await route.handler(**params)
+                else:
+                    result = await route.handler()
+            else:
+                loop = asyncio.get_running_loop()
+                if route.takes_request:
+                    if route.has_kwargs:
+                        result = await loop.run_in_executor(
+                            None, lambda: route.handler(request, **params)
+                        )
+                    else:
+                        result = await loop.run_in_executor(None, route.handler, request)
+                elif route.has_kwargs:
+                    result = await loop.run_in_executor(
+                        None, lambda: route.handler(**params)
+                    )
+                else:
+                    result = await loop.run_in_executor(None, route.handler)
+
             return self._normalize_response(result)
+        except HTTPException as exc:
+            return FastJSONResponse({"detail": exc.detail}, status=exc.status_code)
         except Exception as e:
             return await self._handle_error(request, e)
-    
-    async def _call_handler(self, handler: Callable, request: FastRequest) -> Any:
-        """Call handler with request"""
-        # Check if handler is async
-        if asyncio.iscoroutinefunction(handler):
-            return await handler(request)
-        else:
-            # Sync handler - run in thread pool for safety
-            loop = asyncio.get_event_loop()
-            return await loop.run_in_executor(None, handler, request)
-    
+
     def _normalize_response(self, result: Any) -> Any:
-        """
-        Normalize handler result to response.
-        
-        Handlers can return:
-        - dict/list -> JSONResponse
-        - str -> TextResponse
-        - bytes -> raw bytes
-        - Response object -> pass through
-        - tuple (data, status) -> JSONResponse with status
-        - tuple (data, status, headers) -> JSONResponse with status and headers
-        """
+        if isinstance(result, (FastResponse, FastStreamingResponse)):
+            return result
+
+        if isinstance(result, (dict, list)):
+            return FastJSONResponse(result)
+
+        if isinstance(result, str):
+            return FastTextResponse(result)
+
+        if isinstance(result, bytes):
+            return FastResponse(result, content_type="application/octet-stream")
+
         if result is None:
             return FastJSONResponse({})
-        
-        if isinstance(result, (FastJSONResponse,)):
+
+        if hasattr(result, "__call__") and inspect.iscoroutinefunction(result.__call__):
             return result
-        
-        # Check for ASGI response (has __call__)
-        if hasattr(result, '__call__') and asyncio.iscoroutinefunction(result.__call__):
-            return result
-        
+
         if isinstance(result, tuple):
             if len(result) == 2:
                 data, status = result
                 return FastJSONResponse(data, status=status)
-            elif len(result) == 3:
+            if len(result) == 3:
                 data, status, headers = result
                 return FastJSONResponse(data, status=status, headers=headers)
-        
-        if isinstance(result, (dict, list)):
-            return FastJSONResponse(result)
-        
-        if isinstance(result, str):
-            from .response import FastTextResponse
-            return FastTextResponse(result)
-        
-        if isinstance(result, bytes):
-            from .response import FastResponse
-            return FastResponse(result)
-        
-        # Default: try to serialize as JSON
+
         return FastJSONResponse(result)
-    
+
     async def _handle_not_found(self, request: FastRequest) -> Any:
-        """Handle 404"""
         if self._not_found_handler:
-            return await self._call_handler(self._not_found_handler, request)
-        
+            res = self._not_found_handler(request)
+            if asyncio.iscoroutine(res):
+                res = await res
+            return self._normalize_response(res)
+
         return FastJSONResponse(
-            {'error': 'Not Found', 'path': request.path},
-            status=404
+            {"error": "Not Found", "path": request.path},
+            status=404,
         )
-    
+
     async def _handle_error(self, request: FastRequest, error: Exception) -> Any:
-        """Handle errors"""
         if self._error_handler:
             try:
-                return await self._error_handler(request, error)
+                res = self._error_handler(request, error)
+                if asyncio.iscoroutine(res):
+                    res = await res
+                return self._normalize_response(res)
             except Exception:
                 pass
-        
-        # Default error response
+
         return FastJSONResponse(
-            {'error': 'Internal Server Error', 'detail': str(error)},
-            status=500
+            {"error": "Internal Server Error", "detail": str(error)},
+            status=500,
         )
-    
+
     def get_routes(self) -> List[CompiledRoute]:
-        """Get all routes for introspection"""
         return self.router.get_all_routes()
