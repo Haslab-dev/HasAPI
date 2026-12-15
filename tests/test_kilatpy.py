@@ -317,3 +317,31 @@ async def test_extended_parity_middlewares_and_pydantic_bind():
     async with make_client(bearer_app) as client:
         assert (await client.get("/ok")).status_code == 401
         assert (await client.get("/ok", headers={"Authorization": "Bearer k-999"})).status_code == 200
+
+    # RFC 7807 ProblemResponse + CSRF + Prometheus /metrics
+    from kilatpy import FastProblemResponse, csrf, metrics
+
+    p_app = KilatPy(docs=False)
+    p_app.use(metrics())
+    p_app.use(csrf("https://trusted.test"))
+
+    @p_app.get("/problem")
+    async def prob():
+        return FastProblemResponse(422, "Validation Error", "email required", instance="/problem")
+
+    @p_app.post("/mutate")
+    async def mutate():
+        return {"ok": True}
+
+    async with make_client(p_app) as client:
+        rp = await client.get("/problem")
+        assert rp.status_code == 422
+        assert "application/problem+json" in rp.headers["content-type"]
+        assert rp.json()["detail"] == "email required"
+
+        assert (await client.post("/mutate")).status_code == 403
+        assert (await client.post("/mutate", headers={"Origin": "https://trusted.test"})).status_code == 200
+
+        rm = await client.get("/metrics")
+        assert rm.status_code == 200
+        assert "kilat_http_requests_total" in rm.text

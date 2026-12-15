@@ -2,7 +2,7 @@
 KilatPy (HasAPI) - High-performance, AI-Native Python Web API Framework.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .app import HasAPI, KilatPy, RouteGroup
 from .core.request import FastRequest
@@ -12,6 +12,7 @@ from .core.response import (
     FastHTMLResponse,
     FastTextResponse,
     FastRedirectResponse,
+    FastProblemResponse,
     FastStreamingResponse,
     FastSSEResponse,
 )
@@ -32,6 +33,8 @@ from .middleware.production import (
     cache,
     healthcheck,
     timing,
+    csrf,
+    metrics,
 )
 
 # Backwards-compatible aliases
@@ -39,6 +42,7 @@ JSONResponse = FastJSONResponse
 HTMLResponse = FastHTMLResponse
 TextResponse = FastTextResponse
 RedirectResponse = FastRedirectResponse
+ProblemResponse = FastProblemResponse
 StreamingResponse = FastStreamingResponse
 SSEResponse = FastSSEResponse
 
@@ -52,12 +56,14 @@ __all__ = [
     "FastHTMLResponse",
     "FastTextResponse",
     "FastRedirectResponse",
+    "FastProblemResponse",
     "FastStreamingResponse",
     "FastSSEResponse",
     "JSONResponse",
     "HTMLResponse",
     "TextResponse",
     "RedirectResponse",
+    "ProblemResponse",
     "StreamingResponse",
     "SSEResponse",
     "HTTPException",
@@ -76,4 +82,6 @@ __all__ = [
     "cache",
     "healthcheck",
     "timing",
+    "csrf",
+    "metrics",
 ]

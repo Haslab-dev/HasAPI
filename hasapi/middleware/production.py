@@ -417,3 +417,59 @@ def timing() -> Callable:
         return res
 
     return middleware
+
+
+def csrf(allowed_origins: Union[str, Sequence[str]]) -> Callable:
+    """CSRF Origin validation middleware for state-changing HTTP methods."""
+    allowed = {allowed_origins} if isinstance(allowed_origins, str) else set(allowed_origins)
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return await call_next(request)
+        origin = request.get_header("origin")
+        sec_fetch = request.get_header("sec-fetch-site")
+        if (origin and origin in allowed) or sec_fetch in ("same-origin", "none"):
+            return await call_next(request)
+        from ..core.response import FastProblemResponse
+
+        return FastProblemResponse(403, "Forbidden", "CSRF validation failed", instance=request.path)
+
+    return middleware
+
+
+def metrics(path: str = "/metrics") -> Callable:
+    """Prometheus-compatible /metrics middleware exposing request counts and durations."""
+    counts: dict[tuple[str, str, int], list] = {}
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        if request.method == "GET" and request.path == path:
+            lines = [
+                "# HELP kilat_http_requests_total Total HTTP requests processed",
+                "# TYPE kilat_http_requests_total counter",
+            ]
+            for (m, p, st), (cnt, _) in counts.items():
+                lines.append(f'kilat_http_requests_total{{method="{m}",path="{p}",status="{st}"}} {cnt}')
+            lines.append("# HELP kilat_http_request_duration_seconds_sum Total HTTP request duration in seconds")
+            lines.append("# TYPE kilat_http_request_duration_seconds_sum counter")
+            for (m, p, st), (_, dur) in counts.items():
+                lines.append(f'kilat_http_request_duration_seconds_sum{{method="{m}",path="{p}",status="{st}"}} {dur:.6f}')
+            return FastResponse(
+                ("\n".join(lines) + "\n").encode("utf-8"),
+                status=200,
+                content_type="text/plain; version=0.0.4; charset=utf-8",
+            )
+
+        start = time.perf_counter()
+        res = await call_next(request)
+        dur = time.perf_counter() - start
+        status = getattr(res, "status", 200)
+        key = (request.method, request.path, status)
+        entry = counts.get(key)
+        if entry is None:
+            counts[key] = [1, dur]
+        else:
+            entry[0] += 1
+            entry[1] += dur
+        return res
+
+    return middleware

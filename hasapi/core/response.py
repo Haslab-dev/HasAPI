@@ -131,6 +131,33 @@ class FastRedirectResponse(FastResponse):
         super().__init__(b"", status, hdrs, "text/plain; charset=utf-8")
 
 
+class FastProblemResponse(FastResponse):
+    """RFC 7807 / RFC 9457 Problem Details response (`application/problem+json`)."""
+
+    def __init__(
+        self,
+        status: int,
+        title: str = "Error",
+        detail: Optional[str] = None,
+        type_uri: Optional[str] = None,
+        instance: Optional[str] = None,
+        extensions: Optional[Dict[str, Any]] = None,
+    ):
+        payload: Dict[str, Any] = {
+            "type": type_uri or f"https://httpstatuses.com/{status}",
+            "title": title,
+            "status": status,
+        }
+        if detail:
+            payload["detail"] = detail
+        if instance:
+            payload["instance"] = instance
+        if extensions:
+            payload["extensions"] = extensions
+        body = orjson.dumps(payload)
+        super().__init__(body, status, None, "application/problem+json")
+
+
 class FastStreamingResponse:
     """Streaming response for async generators (ASGI + RSGI)."""
 
