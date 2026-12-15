@@ -52,10 +52,10 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Haslab-dev/HasAPI"
-Documentation = "https://github.com/Haslab-dev/HasAPI#readme"
-Repository = "https://github.com/Haslab-dev/HasAPI"
-Issues = "https://github.com/Haslab-dev/HasAPI/issues"
+Homepage = "https://github.com/Haslab-dev/KilatPy"
+Documentation = "https://github.com/Haslab-dev/KilatPy#readme"
+Repository = "https://github.com/Haslab-dev/KilatPy"
+Issues = "https://github.com/Haslab-dev/KilatPy/issues"
 
 [project.scripts]
 hasapi = "hasapi.cli:main"
