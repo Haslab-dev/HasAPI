@@ -2,7 +2,7 @@
 KilatPy (HasAPI) - High-performance, AI-Native Python Web API Framework.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.1.0"
 
 from .app import HasAPI, KilatPy, RouteGroup
 from .core.request import FastRequest

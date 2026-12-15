@@ -112,7 +112,7 @@ class HasAPI:
     def __init__(
         self,
         title: str = "KilatPy",
-        version: str = "0.2.0",
+        version: str = "0.1.0",
         debug: bool = False,
         docs: bool = True,
         host: str = "127.0.0.1",
