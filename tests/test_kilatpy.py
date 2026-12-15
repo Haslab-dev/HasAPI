@@ -345,3 +345,89 @@ async def test_extended_parity_middlewares_and_pydantic_bind():
         rm = await client.get("/metrics")
         assert rm.status_code == 200
         assert "kilat_http_requests_total" in rm.text
+
+
+async def test_v020_polyglot_resilience_zstd_and_range(tmp_path):
+    from kilatpy import (
+        trace_context,
+        structured_logger,
+        idempotency,
+        concurrency_limiter,
+        CircuitBreaker,
+        deprecation,
+        FastProblemResponse,
+    )
+
+    logs = []
+    cb = CircuitBreaker(failure_threshold=2, reset_timeout_seconds=0.04)
+    (tmp_path / "data.txt").write_bytes(b"0123456789abcdef")
+
+    app = KilatPy(docs=False)
+    app.use(trace_context())
+    app.use(structured_logger(sink=logs.append))
+    app.use(concurrency_limiter(max_in_flight=10, retry_after_seconds=2))
+    app.use(idempotency())
+    app.use(deprecation("Fri, 01 Jan 2027 00:00:00 GMT", "/v2/new"))
+    app.use(compress(min_bytes=16))
+    app.use(serve_static(root=tmp_path, prefix="/files"))
+
+    order_hits = 0
+
+    @app.post("/orders")
+    async def create_order():
+        nonlocal order_hits
+        order_hits += 1
+        return {"order": order_hits}
+
+    @app.get("/big")
+    async def big():
+        return {"data": "kilatpy zstd compression " * 10}
+
+    async with make_client(app) as client:
+        # 1. W3C Trace Context + PII-redacted JSON log + RFC 8594 + Zstd compression
+        r = await client.get(
+            "/big",
+            headers={
+                "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+                "Authorization": "Bearer secret-py-token",
+                "Accept-Encoding": "zstd",
+            },
+        )
+        assert r.status_code == 200
+        assert r.headers["traceparent"].startswith("00-4bf92f3577b34da6a3ce929d0e0e4736-")
+        assert r.headers["deprecation"] == "true"
+        assert "2027" in r.headers["sunset"]
+        assert r.headers["content-encoding"] == "zstd"
+        assert "secret-py-token" not in logs[0]
+        assert "[REDACTED]" in logs[0]
+
+        # 2. Idempotency replay
+        ro1 = await client.post("/orders", headers={"Idempotency-Key": "ord-9"})
+        ro2 = await client.post("/orders", headers={"Idempotency-Key": "ord-9"})
+        assert ro1.status_code == 200 and ro2.headers.get("idempotency-replayed") == "true"
+        assert order_hits == 1
+
+        # 3. Byte-Range 206 Partial Content
+        rr = await client.get("/files/data.txt", headers={"Range": "bytes=0-3"})
+        assert rr.status_code == 206
+        assert rr.headers["content-range"] == "bytes 0-3/16"
+        assert rr.content == b"0123"
+
+    # 4. Circuit Breaker
+    cb_app = KilatPy(docs=False)
+    cb_app.use(cb.middleware())
+    fail = True
+
+    @cb_app.get("/up")
+    async def up():
+        if fail:
+            return FastProblemResponse(502, "Bad Gateway", "down")
+        return {"ok": True}
+
+    async with make_client(cb_app) as client:
+        await client.get("/up")
+        await client.get("/up")
+        assert (await client.get("/up")).status_code == 503
+        await asyncio.sleep(0.05)
+        fail = False
+        assert (await client.get("/up")).status_code == 200

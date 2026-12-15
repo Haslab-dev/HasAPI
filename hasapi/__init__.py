@@ -2,7 +2,7 @@
 KilatPy (HasAPI) - High-performance, AI-Native Python Web API Framework.
 """
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 from .app import HasAPI, KilatPy, RouteGroup
 from .core.request import FastRequest
@@ -35,6 +35,15 @@ from .middleware.production import (
     timing,
     csrf,
     metrics,
+)
+from .middleware.resilience import (
+    trace_context,
+    structured_logger,
+    redact_pii,
+    idempotency,
+    concurrency_limiter,
+    CircuitBreaker,
+    deprecation,
 )
 
 # Backwards-compatible aliases
@@ -84,4 +93,11 @@ __all__ = [
     "timing",
     "csrf",
     "metrics",
+    "trace_context",
+    "structured_logger",
+    "redact_pii",
+    "idempotency",
+    "concurrency_limiter",
+    "CircuitBreaker",
+    "deprecation",
 ]

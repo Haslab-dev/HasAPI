@@ -199,23 +199,35 @@ def timeout(seconds: float = 5.0) -> Callable:
 
 
 def compress(min_bytes: int = 256, level: int = 6) -> Callable:
-    """Gzip response compression when client sends Accept-Encoding: gzip."""
+    """Multi-encoding compression (Zstd on Python 3.14+, Gzip, Deflate)."""
+    import zlib
+    try:
+        from compression import zstd as _zstd  # Python 3.14+ stdlib
+    except ImportError:
+        _zstd = None
 
     async def middleware(request: FastRequest, call_next: Callable):
         res = await call_next(request)
         if not isinstance(res, FastResponse):
             return res
-        ae = request.get_header("accept-encoding", "") or ""
-        if "gzip" not in ae.lower():
-            return res
+        ae = (request.get_header("accept-encoding", "") or "").lower()
         if any(k.lower() == "content-encoding" for k in res.headers):
             return res
         if len(res.body) < min_bytes:
             return res
 
-        res.body = gzip.compress(res.body, compresslevel=level)
-        res.headers["Content-Encoding"] = "gzip"
-        res.headers["Vary"] = "Accept-Encoding"
+        if "zstd" in ae and _zstd is not None:
+            res.body = _zstd.compress(res.body)
+            res.headers["Content-Encoding"] = "zstd"
+            res.headers["Vary"] = "Accept-Encoding"
+        elif "gzip" in ae:
+            res.body = gzip.compress(res.body, compresslevel=level)
+            res.headers["Content-Encoding"] = "gzip"
+            res.headers["Vary"] = "Accept-Encoding"
+        elif "deflate" in ae:
+            res.body = zlib.compress(res.body, level=level)
+            res.headers["Content-Encoding"] = "deflate"
+            res.headers["Vary"] = "Accept-Encoding"
         return res
 
     return middleware
@@ -257,10 +269,38 @@ def serve_static(
         if target.is_file():
             data = target.read_bytes()
             ctype, _ = mimetypes.guess_type(str(target))
+            ct = ctype or "application/octet-stream"
+            rng = request.get_header("range")
+            if rng and rng.startswith("bytes=") and "-" in rng[6:]:
+                total = len(data)
+                s_str, e_str = rng[6:].split("-", 1)
+                try:
+                    start = int(s_str)
+                    end = int(e_str) if e_str else total - 1
+                except ValueError:
+                    start, end = -1, -1
+                if start < 0 or start >= total or end < start:
+                    return FastResponse(
+                        b"",
+                        status=416,
+                        headers={"Content-Range": f"bytes */{total}"},
+                        content_type=ct,
+                    )
+                end = min(end, total - 1)
+                return FastResponse(
+                    body=b"" if request.method == "HEAD" else data[start : end + 1],
+                    status=206,
+                    headers={
+                        "Accept-Ranges": "bytes",
+                        "Content-Range": f"bytes {start}-{end}/{total}",
+                    },
+                    content_type=ct,
+                )
             return FastResponse(
                 body=b"" if request.method == "HEAD" else data,
                 status=200,
-                content_type=ctype or "application/octet-stream",
+                headers={"Accept-Ranges": "bytes"},
+                content_type=ct,
             )
 
         return await call_next(request)

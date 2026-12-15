@@ -1,5 +1,12 @@
 # Changelog — KilatPy
 
+## [0.2.0] - 2026-12-15
+
+### Added
+- **Polyglot Observability**: `trace_context()` (W3C `traceparent`/`tracestate`) and `structured_logger()` with automatic PII redaction (`redact_pii`).
+- **Production Resilience**: `idempotency()`, `concurrency_limiter()` (RFC 7807 `503` + `Retry-After`), and `CircuitBreaker`.
+- **Modern HTTP**: Native **Zstd** (Python 3.14 stdlib `compression.zstd`), Gzip, and Deflate in `compress()`, RFC 8594 `deprecation()`, and RFC 9110 Byte-Range (`206 Partial Content`) in `serve_static()`.
+
 ## [0.1.1] - 2026-12-15
 
 ### Added
