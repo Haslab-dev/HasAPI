@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KilatPy — Native-Accelerated Python Web API + AI-Native Framework</title>
+  <meta name="description" content="A native-accelerated Python web and AI framework powered by Granian RSGI (Rust Hyper + Tokio), orjson, and Pydantic v2 — delivering 2.6x–5.5x the throughput of FastAPI with built-in LLM, RAG, Vector DB, and SSE streaming." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark"></span>
+        <span>KilatPy</span>
+        <span class="brand-ver">v0.1.0</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#install">Install</a>
+        <a href="#getting-started">Getting Started</a>
+        <a href="#docs">Docs</a>
+        <a href="#tutorial">Tutorial</a>
+        <a href="#examples">Examples</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn" href="https://github.com/Haslab-dev/HasAPI/releases" target="_blank" rel="noreferrer">Changelog</a>
+        <a class="btn btn-accent" href="https://github.com/Haslab-dev/HasAPI" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="hero-meta">
+            <span>Python 3.10–3.14 · Granian RSGI (Rust)</span>
+            <span>FastAPI + AI-Native Parity</span>
+            <span>MIT License</span>
+          </div>
+          <h1>70K+ req/s in Python. Built for Web API &amp; AI.</h1>
+          <p class="lead" style="margin-top:20px;">A native-accelerated Python web and AI framework powered by Granian RSGI (Rust Hyper + Tokio), orjson, and Pydantic v2 — delivering 2.6x–5.5x the throughput of FastAPI with built-in LLM, RAG, Vector DB, and SSE streaming.</p>
+          <div class="install-bar">
+            <code id="hero-install">uv add kilatpy</code>
+            <button class="copy-btn" data-copy="hero-install">COPY</button>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-accent" href="#getting-started">Get Started &rarr;</a>
+            <a class="btn" href="#docs">Read Documentation</a>
+            <a class="btn" href="https://pypi.org/project/kilatpy/" target="_blank" rel="noreferrer">PyPI</a>
+          </div>
+        </div>
+
+        <aside class="bench-panel">
+          <div class="bench-head">
+            <h3>wrk Benchmark (GET /json)</h3>
+            <span class="mono">Apple M3 · Python 3.14 · 4 workers · wrk -t4 -c64 -d3s</span>
+          </div>
+          <div class="bench-row primary">
+  <div class="bench-label">
+    <strong>KilatPy (Granian RSGI x4 + orjson)</strong>
+    <span>70,766 req/s &middot; 1.18ms avg</span>
+  </div>
+  <div class="bench-track"><div class="bench-fill" style="width:100.0%"></div></div>
+</div><div class="bench-row">
+  <div class="bench-label">
+    <strong>FastAPI (Uvicorn uvloop x4 + ORJSON)</strong>
+    <span>26,838 req/s &middot; 2.72ms avg</span>
+  </div>
+  <div class="bench-track"><div class="bench-fill" style="width:37.9%"></div></div>
+</div>
+        </aside>
+      </div>
+
+      <div class="wrap grid-3">
+        <div class="card">
+  <span class="card-index">01</span>
+  <h3>Native Rust RSGI Transport</h3>
+  <p>Implements Granian __rsgi__ natively to skip ASGI dictionary allocations, plus full ASGI 3.0 (__call__) compatibility for Uvicorn and httpx.</p>
+</div>
+<div class="card">
+  <span class="card-index">02</span>
+  <h3>O(1) Static Map + Segment Trie</h3>
+  <p>Zero-regex routing supporting :param, [param], {param}, *filepath, ALL, RouteGroup, and compiled middleware pipelines with Pydantic v2 bind_model().</p>
+</div>
+<div class="card">
+  <span class="card-index">03</span>
+  <h3>AI-Native First-Class Layer</h3>
+  <p>Built-in LLM clients, RAG pipelines, embeddings, in-memory/FAISS vector stores, chat memory, WebSockets, and Server-Sent Events (SSE) token streaming.</p>
+</div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <span class="section-label">01 / Installation</span>
+        <h2>How to Install</h2>
+        <p class="lead">Install KilatPy with uv or pip. Optional extras add OpenAI/Anthropic, PyTorch, ONNX, GGUF, and FAISS.</p>
+        <div class="grid-2">
+          <div>
+            <h3>Prerequisites</h3>
+            <p class="lead" style="font-size:0.92rem;margin-bottom:12px;">Python 3.10+ (tested through Python 3.14).</p>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Install</span>
+    <button class="copy-btn" data-copy="inst-1">COPY</button>
+  </div>
+  <pre id="inst-1">uv add kilatpy
+# Or with pip:
+pip install kilatpy
+# With AI &amp; Vector extras:
+pip install &quot;kilatpy[ai,vector]&quot;</pre>
+</div>
+          </div>
+          <div>
+            <h3>Verify Installation</h3>
+            <p class="lead" style="font-size:0.92rem;margin-bottom:12px;">Run the test suite or check package resolution immediately.</p>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Verify</span>
+    <button class="copy-btn" data-copy="inst-2">COPY</button>
+  </div>
+  <pre id="inst-2">python -c &quot;import kilatpy; print(kilatpy.__version__)&quot;
+pytest -v</pre>
+</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="getting-started">
+      <div class="wrap">
+        <span class="section-label">02 / Quick Start</span>
+        <h2>Getting Started in 60 Seconds</h2>
+        <p class="lead">Create app.py and serve it natively with Granian RSGI for 70K+ req/s.</p>
+        <div class="grid-2">
+          <div class="code-wrap">
+  <div class="code-head">
+    <span>app.py</span>
+    <button class="copy-btn" data-copy="qs-code">COPY</button>
+  </div>
+  <pre id="qs-code">from kilatpy import KilatPy, FastRequest, cors, request_id, secure_headers
+
+app = KilatPy(title=&quot;KilatPy API&quot;)
+app.use(request_id())
+app.use(secure_headers())
+app.use(cors())
+
+@app.get(&quot;/&quot;)
+async def index():
+    return {&quot;message&quot;: &quot;Hello from KilatPy!&quot;}
+
+@app.get(&quot;/users/:id&quot;)
+async def get_user(request: FastRequest):
+    return {&quot;id&quot;: request.param(&quot;id&quot;), &quot;name&quot;: request.query(&quot;name&quot;)}</pre>
+</div>
+          <div>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Run Server</span>
+    <button class="copy-btn" data-copy="qs-run">COPY</button>
+  </div>
+  <pre id="qs-run">granian --interface rsgi --workers 4 --host 127.0.0.1 --port 8000 app:app</pre>
+</div>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Test Endpoint</span>
+    <button class="copy-btn" data-copy="qs-curl">COPY</button>
+  </div>
+  <pre id="qs-curl">curl http://127.0.0.1:8000/
+curl &quot;http://127.0.0.1:8000/users/42?name=kilat&quot;</pre>
+</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <span class="section-label">03 / Reference</span>
+        <h2>Documentation</h2>
+        <p class="lead">Core API contract, routing, extractors, production middlewares, and Clean Architecture layout.</p>
+        <div class="docs-layout">
+          <aside class="docs-sidebar">
+            <a href="#doc-routing">Routing &amp; Groups</a>
+            <a href="#doc-context">Context &amp; Binding</a>
+            <a href="#doc-middleware">Built-in Middlewares</a>
+            <a href="#doc-architecture">Clean Architecture</a>
+          </aside>
+          <div>
+            <div class="doc-block" id="doc-routing">
+              <h3>Routing &amp; Route Groups</h3>
+              <p class="lead" style="font-size:0.94rem;">O(1) per-method static route maps paired with a per-method segment radix/trie for dynamic parameters and wildcards.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>app/api/routes.py</span>
+    <button class="copy-btn" data-copy="doc-r">COPY</button>
+  </div>
+  <pre id="doc-r">v1 = app.group(&quot;/api/v1&quot;)
+
+@v1.get(&quot;/items/:id&quot;)
+async def get_item(request: FastRequest):
+    return {&quot;id&quot;: request.param(&quot;id&quot;)}
+
+@app.get(&quot;/files/*filepath&quot;)
+async def files(request: FastRequest):
+    return {&quot;path&quot;: request.param(&quot;filepath&quot;)}
+
+@app.all(&quot;/webhook&quot;)
+async def webhook(request: FastRequest):
+    return {&quot;method&quot;: request.method}</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-context">
+              <h3>Context, Extractors &amp; Responses</h3>
+              <p class="lead" style="font-size:0.94rem;">Zero-overhead lazy request parsing with typed binding, JSON/HTML/Text/Redirect responses, and streaming.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>app/api/items.py</span>
+    <button class="copy-btn" data-copy="doc-c">COPY</button>
+  </div>
+  <pre id="doc-c">from pydantic import BaseModel
+from kilatpy import FastRequest
+
+class CreateItem(BaseModel):
+    name: str
+    qty: int
+
+@app.post(&quot;/items&quot;)
+async def create_item(request: FastRequest):
+    # Native Rust pydantic-core validation (auto 422 on error)
+    item = await request.bind_model(CreateItem)
+    return {&quot;created&quot;: item.model_dump()}</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-middleware">
+              <h3>Built-in Production Middlewares</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Middleware</th><th>Purpose</th><th>Usage</th></tr></thead>
+                  <tbody><tr><td><code>recover()</code></td><td>Exception &amp; HTTPException recovery</td><td><code>app.use(recover())</code></td></tr>
+<tr><td><code>request_id()</code></td><td>X-Request-ID propagation/generation</td><td><code>app.use(request_id())</code></td></tr>
+<tr><td><code>cors()</code></td><td>Pre-computed CORS + OPTIONS preflight</td><td><code>app.use(cors())</code></td></tr>
+<tr><td><code>secure_headers()</code></td><td>HSTS, X-Frame-Options, nosniff, CSP</td><td><code>app.use(secure_headers())</code></td></tr>
+<tr><td><code>basic_auth / bearer_auth</code></td><td>Constant-time Basic &amp; Bearer auth</td><td><code>app.use(bearer_auth(token=&#x27;...&#x27;))</code></td></tr>
+<tr><td><code>etag / cache / compress</code></td><td>SHA-256 304 ETag, GET cache, gzip</td><td><code>app.use(etag(weak=True))</code></td></tr>
+<tr><td><code>rate_limit / timeout</code></td><td>Fixed-window limiter &amp; 504 timeout</td><td><code>app.use(timeout(seconds=5.0))</code></td></tr>
+<tr><td><code>healthcheck / timing</code></td><td>/livez /readyz &amp; Server-Timing</td><td><code>app.use(healthcheck())</code></td></tr>
+<tr><td><code>serve_static()</code></td><td>Path-traversal-safe static serving</td><td><code>app.static(&#x27;/static&#x27;, &#x27;./public&#x27;)</code></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="doc-block" id="doc-architecture">
+              <h3>Idiomatic Clean Architecture</h3>
+              <p class="lead" style="font-size:0.94rem;">Follows the 5-layer Kilat Space Clean Architecture rule: Bootstrap &rarr; Transport &rarr; Service &rarr; Domain &larr; Infrastructure.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>Project Layout</span>
+    <button class="copy-btn" data-copy="doc-arch">COPY</button>
+  </div>
+  <pre id="doc-arch">my-kilatpy-app/
+├── pyproject.toml
+├── app/
+│   ├── main.py              # RSGI/ASGI entry point &amp; wiring
+│   ├── config.py            # Pydantic settings &amp; env config
+│   ├── api/                 # Thin HTTP/WS/SSE handlers
+│   ├── middlewares/         # Auth, CORS, rate limit, recovery
+│   ├── domain/              # Entities, Pydantic DTOs, protocols
+│   ├── services/            # Pure business logic / use cases
+│   ├── ai/                  # LLM clients, RAG, embeddings, inference
+│   └── repositories/        # SQL/NoSQL &amp; Vector DB access
+└── tests/                   # Pytest async tests</pre>
+</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tutorial">
+      <div class="wrap">
+        <span class="section-label">04 / Step-by-Step Guide</span>
+        <h2>Tutorial: Production REST API</h2>
+        <p class="lead">Build a typed, production-hardened API with middlewares, validation, and in-memory testing.</p>
+        <div class="step-list">
+          <div class="step-item">
+  <div class="step-num">01</div>
+  <div>
+    <h3>Define Pydantic Domain Models</h3>
+    <p class="lead" style="font-size:0.95rem;margin-bottom:8px;">Use Pydantic v2 models validated by native Rust pydantic-core.</p>
+    <div class="code-wrap">
+  <div class="code-head">
+    <span>app/domain/prompt.py</span>
+    <button class="copy-btn" data-copy="tut-0">COPY</button>
+  </div>
+  <pre id="tut-0">from pydantic import BaseModel
+
+class ChatRequest(BaseModel):
+    prompt: str
+    temperature: float = 0.7</pre>
+</div>
+  </div>
+</div>
+<div class="step-item">
+  <div class="step-num">02</div>
+  <div>
+    <h3>Stream AI Tokens over SSE</h3>
+    <p class="lead" style="font-size:0.95rem;margin-bottom:8px;">Return FastSSEResponse for real-time LLM token streaming.</p>
+    <div class="code-wrap">
+  <div class="code-head">
+    <span>app/api/chat.py</span>
+    <button class="copy-btn" data-copy="tut-1">COPY</button>
+  </div>
+  <pre id="tut-1">from kilatpy import FastRequest, FastSSEResponse
+
+@app.post(&quot;/ai/stream&quot;)
+async def stream_chat(request: FastRequest):
+    body = await request.bind_model(ChatRequest)
+    async def tokens():
+        for word in f&quot;Echo: {body.prompt}&quot;.split():
+            yield f&quot;event: token\ndata: {word}\n\n&quot;
+    return FastSSEResponse(tokens())</pre>
+</div>
+  </div>
+</div>
+<div class="step-item">
+  <div class="step-num">03</div>
+  <div>
+    <h3>Test with httpx.ASGITransport</h3>
+    <p class="lead" style="font-size:0.95rem;margin-bottom:8px;">Fast async integration testing in pytest.</p>
+    <div class="code-wrap">
+  <div class="code-head">
+    <span>tests/test_api.py</span>
+    <button class="copy-btn" data-copy="tut-2">COPY</button>
+  </div>
+  <pre id="tut-2">async with httpx.AsyncClient(
+    transport=httpx.ASGITransport(app=app), base_url=&quot;http://test&quot;
+) as client:
+    r = await client.get(&quot;/&quot;)
+    assert r.status_code == 200</pre>
+</div>
+  </div>
+</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="examples">
+      <div class="wrap">
+        <span class="section-label">05 / Cookbook</span>
+        <h2>Examples</h2>
+        <p class="lead">Production-ready patterns you can copy directly into your service.</p>
+        <div data-tabs>
+          <div class="tabs"><button class="tab-btn active">RAG Pipeline</button>
+<button class="tab-btn">Production Stack</button>
+<button class="tab-btn">Static Files</button></div>
+          <div class="tab-panel active"><div class="code-wrap">
+  <div class="code-head">
+    <span>rag.py</span>
+    <button class="copy-btn" data-copy="ex-0">COPY</button>
+  </div>
+  <pre id="ex-0">from hasapi.ai.rag import RAGPipeline
+from hasapi.ai.vectors.memory import InMemoryVectorStore
+
+store = InMemoryVectorStore()
+# Index documents and query inside your service layer</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>prod.py</span>
+    <button class="copy-btn" data-copy="ex-1">COPY</button>
+  </div>
+  <pre id="ex-1">from kilatpy import KilatPy, recover, request_id, secure_headers, rate_limit, healthcheck
+
+app = KilatPy(max_body_bytes=4 * 1024 * 1024)
+app.use(recover())
+app.use(request_id())
+app.use(secure_headers())
+app.use(rate_limit(max_requests=100, window_seconds=60))
+app.use(healthcheck())</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>static.py</span>
+    <button class="copy-btn" data-copy="ex-2">COPY</button>
+  </div>
+  <pre id="ex-2">app.static(&quot;/assets&quot;, &quot;./public&quot;)
+# Automatically blocks path traversal (../) with 403 Forbidden</pre>
+</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-grid">
+      <div>
+        <strong>KilatPy</strong> &middot; Part of the Kilat Web API Family &middot; MIT License
+      </div>
+      <div class="family-links">
+        <a href="https://haslab-dev.github.io/KilatGo/" target="_blank" rel="noreferrer">KilatGo</a>
+        <a href="https://haslab-dev.github.io/KilatRs/" target="_blank" rel="noreferrer">KilatRS</a>
+        <a href="https://haslab-dev.github.io/KilatJS/" target="_blank" rel="noreferrer">KilatJS</a>
+        <a href="https://haslab-dev.github.io/HasAPI/" target="_blank" rel="noreferrer">KilatPy</a>
+      </div>
+    </div>
+  </footer>
+  <script src="./app.js"></script>
+</body>
+</html>
