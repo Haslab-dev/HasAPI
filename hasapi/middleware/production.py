@@ -266,3 +266,154 @@ def serve_static(
         return await call_next(request)
 
     return middleware
+
+
+def basic_auth(
+    users: Optional[dict[str, str]] = None,
+    realm: str = "Restricted",
+    verify: Optional[Callable[[str, str], bool]] = None,
+) -> Callable:
+    """HTTP Basic Authentication middleware with constant-time comparison."""
+    import base64
+    import hmac
+
+    users_map = users or {}
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        auth = request.get_header("authorization", "") or ""
+        if auth.startswith("Basic "):
+            try:
+                decoded = base64.b64decode(auth[6:]).decode("utf-8")
+                if ":" in decoded:
+                    user, pwd = decoded.split(":", 1)
+                    ok = (
+                        verify(user, pwd)
+                        if verify
+                        else (user in users_map and hmac.compare_digest(users_map[user], pwd))
+                    )
+                    if ok:
+                        request.state["username"] = user
+                        return await call_next(request)
+            except Exception:
+                pass
+        return FastJSONResponse(
+            {"error": "Unauthorized"},
+            status=401,
+            headers={"WWW-Authenticate": f'Basic realm="{realm}"'},
+        )
+
+    return middleware
+
+
+def bearer_auth(
+    token: Optional[Union[str, Sequence[str]]] = None,
+    verify: Optional[Callable[[str], bool]] = None,
+) -> Callable:
+    """Bearer token authentication middleware."""
+    allowed = {token} if isinstance(token, str) else (set(token) if token else set())
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        auth = request.get_header("authorization", "") or ""
+        if auth.startswith("Bearer "):
+            tok = auth[7:].strip()
+            ok = verify(tok) if verify else (tok in allowed)
+            if ok:
+                request.state["token"] = tok
+                return await call_next(request)
+        return FastJSONResponse({"error": "Unauthorized"}, status=401)
+
+    return middleware
+
+
+def secure_headers(
+    x_frame_options: str = "SAMEORIGIN",
+    referrer_policy: str = "no-referrer",
+    hsts_max_age: int = 15552000,
+    csp: Optional[str] = None,
+) -> Callable:
+    """Set standard security headers (Helmet / Hono SecureHeaders parity)."""
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        res = await call_next(request)
+        if hasattr(res, "headers") and isinstance(res.headers, dict):
+            res.headers.setdefault("X-Content-Type-Options", "nosniff")
+            res.headers.setdefault("X-Frame-Options", x_frame_options)
+            res.headers.setdefault("Referrer-Policy", referrer_policy)
+            res.headers.setdefault("X-XSS-Protection", "0")
+            if hsts_max_age > 0:
+                res.headers.setdefault(
+                    "Strict-Transport-Security",
+                    f"max-age={hsts_max_age}; includeSubDomains",
+                )
+            if csp:
+                res.headers.setdefault("Content-Security-Policy", csp)
+        return res
+
+    return middleware
+
+
+def etag(weak: bool = False) -> Callable:
+    """SHA-256 ETag middleware with 304 Not Modified support."""
+    import hashlib
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        res = await call_next(request)
+        if request.method not in ("GET", "HEAD") or not isinstance(res, FastResponse):
+            return res
+        digest = hashlib.sha256(res.body).hexdigest()[:16]
+        tag = f'W/"{digest}"' if weak else f'"{digest}"'
+        res.headers["ETag"] = tag
+        if request.get_header("if-none-match") == tag:
+            return FastResponse(b"", status=304, headers={"ETag": tag}, content_type=res.content_type)
+        return res
+
+    return middleware
+
+
+def cache(ttl_seconds: float = 60.0) -> Callable:
+    """In-memory GET response cache middleware."""
+    store: dict[str, tuple[float, int, str, dict[str, str], bytes]] = {}
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        if request.method != "GET":
+            return await call_next(request)
+        key = f"{request.path}?{request.query_string}"
+        now = time.monotonic()
+        hit = store.get(key)
+        if hit and now < hit[0]:
+            hdrs = dict(hit[3])
+            hdrs["X-Cache"] = "HIT"
+            return FastResponse(hit[4], status=hit[1], headers=hdrs, content_type=hit[2])
+
+        res = await call_next(request)
+        if isinstance(res, FastResponse) and res.status == 200:
+            store[key] = (now + ttl_seconds, res.status, res.content_type, dict(res.headers), res.body)
+            res.headers["X-Cache"] = "MISS"
+        return res
+
+    return middleware
+
+
+def healthcheck(liveness: str = "/livez", readiness: str = "/readyz") -> Callable:
+    """Kubernetes-style liveness & readiness probe middleware."""
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        if request.method == "GET" and request.path in (liveness, readiness):
+            return FastResponse(b"ok", status=200, content_type="text/plain; charset=utf-8")
+        return await call_next(request)
+
+    return middleware
+
+
+def timing() -> Callable:
+    """Add Server-Timing header with request duration in ms."""
+
+    async def middleware(request: FastRequest, call_next: Callable):
+        start = time.perf_counter()
+        res = await call_next(request)
+        dur = (time.perf_counter() - start) * 1000.0
+        if hasattr(res, "headers") and isinstance(res.headers, dict):
+            res.headers["Server-Timing"] = f"total;dur={dur:.2f}"
+        return res
+
+    return middleware

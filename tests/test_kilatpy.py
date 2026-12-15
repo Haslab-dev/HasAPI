@@ -224,3 +224,96 @@ async def test_production_middlewares_and_streaming():
 
         r_trav = await client.get("/static/..%2fpyproject.toml")
         assert r_trav.status_code == 403
+
+
+async def test_extended_parity_middlewares_and_pydantic_bind():
+    import base64
+    from pydantic import BaseModel
+    from kilatpy import (
+        basic_auth,
+        bearer_auth,
+        secure_headers,
+        etag,
+        cache,
+        healthcheck,
+        timing,
+    )
+
+    class ItemIn(BaseModel):
+        name: str
+        qty: int
+
+    app = KilatPy(docs=False)
+    app.use(secure_headers())
+    app.use(timing())
+    app.use(healthcheck())
+    app.use(etag(weak=True))
+
+    hits = 0
+    app.use(cache(ttl_seconds=10.0))
+
+    @app.get("/cached")
+    async def cached():
+        nonlocal hits
+        hits += 1
+        return {"hits": hits}
+
+    @app.post("/items")
+    async def create_item(request: FastRequest):
+        item = await request.bind_model(ItemIn)
+        return {"name": item.name, "qty": item.qty}
+
+    async with make_client(app) as client:
+        # Healthcheck + secure_headers + timing
+        r_live = await client.get("/livez")
+        assert r_live.status_code == 200
+        assert r_live.headers["x-frame-options"] == "SAMEORIGIN"
+        assert "total;dur=" in r_live.headers["server-timing"]
+
+        # Cache + ETag 200 -> 304
+        c1 = await client.get("/cached")
+        assert c1.status_code == 200
+        assert c1.headers["x-cache"] == "MISS"
+        tag = c1.headers["etag"]
+        assert tag.startswith('W/"')
+
+        c2 = await client.get("/cached")
+        assert c2.headers["x-cache"] == "HIT"
+        assert hits == 1
+
+        c3 = await client.get("/cached", headers={"If-None-Match": tag})
+        assert c3.status_code == 304
+
+        # Pydantic v2 bind_model valid & invalid (422)
+        ok = await client.post("/items", json={"name": "gpu", "qty": 4})
+        assert ok.status_code == 200
+        assert ok.json() == {"name": "gpu", "qty": 4}
+
+        bad = await client.post("/items", json={"name": "gpu", "qty": "not-an-int"})
+        assert bad.status_code == 422
+
+    # Auth middlewares
+    auth_app = KilatPy(docs=False)
+    auth_app.use(basic_auth(users={"admin": "pw"}))
+
+    @auth_app.get("/me")
+    async def me(request: FastRequest):
+        return {"user": request.state["username"]}
+
+    async with make_client(auth_app) as client:
+        assert (await client.get("/me")).status_code == 401
+        tok = base64.b64encode(b"admin:pw").decode()
+        r = await client.get("/me", headers={"Authorization": f"Basic {tok}"})
+        assert r.status_code == 200
+        assert r.json() == {"user": "admin"}
+
+    bearer_app = KilatPy(docs=False)
+    bearer_app.use(bearer_auth(token="k-999"))
+
+    @bearer_app.get("/ok")
+    async def ok_ep():
+        return {"ok": True}
+
+    async with make_client(bearer_app) as client:
+        assert (await client.get("/ok")).status_code == 401
+        assert (await client.get("/ok", headers={"Authorization": "Bearer k-999"})).status_code == 200

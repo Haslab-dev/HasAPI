@@ -25,6 +25,13 @@ from .middleware.production import (
     timeout,
     compress,
     serve_static,
+    basic_auth,
+    bearer_auth,
+    secure_headers,
+    etag,
+    cache,
+    healthcheck,
+    timing,
 )
 
 # Backwards-compatible aliases
@@ -62,4 +69,11 @@ __all__ = [
     "timeout",
     "compress",
     "serve_static",
+    "basic_auth",
+    "bearer_auth",
+    "secure_headers",
+    "etag",
+    "cache",
+    "healthcheck",
+    "timing",
 ]

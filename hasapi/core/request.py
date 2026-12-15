@@ -177,6 +177,19 @@ class FastRequest:
             self._json = orjson.loads(body) if body else {}
         return self._json
 
+    async def bind_model(self, model_cls: Any) -> Any:
+        """Validate JSON body into a Pydantic v2 BaseModel (native Rust pydantic-core) or raise HTTPException(422)."""
+        from ..exceptions import HTTPException
+
+        raw = await self.body()
+        try:
+            if hasattr(model_cls, "model_validate_json"):
+                return model_cls.model_validate_json(raw or b"{}")
+            data = await self.json()
+            return model_cls(**data)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
     async def form(self) -> Dict[str, str]:
         raw = (await self.body()).decode("utf-8", errors="replace")
         parsed = parse_qs(raw, keep_blank_values=True)
