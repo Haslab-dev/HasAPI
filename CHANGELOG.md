@@ -1,5 +1,14 @@
 # Changelog — KilatPy
 
+## [0.3.0] - 2026-12-15
+
+### Added
+- **IoT Protocol Suite (`hasapi.iot`)** — pure Python stdlib:
+  - **MQTT v3.1.1 Embedded Broker**: `asyncio` TCP server + wire codec (`CONNECT`, `CONNACK`, `PUBLISH` QoS 0/1, `PUBACK`, `SUBSCRIBE`, `SUBACK`, `UNSUBSCRIBE`, `PINGREQ`, `DISCONNECT`), `+`/`#` topic wildcards, Retained Messages, Last Will & Testament (LWT), `on_auth`, `handle()` topic router, and `sse_bridge()`.
+  - **CoAP over UDP (RFC 7252)**: `asyncio.DatagramProtocol` `CoapRouter` (`get`, `post`, `put`, `delete` with `:param` matching).
+  - **CBOR Codec (RFC 8949)**: Pure Python `cbor_encode` / `cbor_decode`.
+  - **IoT Gateway Helpers**: `ShadowStore` (desired/reported/delta with `$things/{id}/shadow/update/delta` MQTT sync) and `register_ota_routes` (`/manifest.json` + Byte-Range `206` firmware downloads).
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
