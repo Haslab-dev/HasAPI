@@ -1,203 +1,129 @@
-# HasAPI - Modern Python Framework for AI-Native APIs & UIs
+# KilatPy — Native-Accelerated Python Web API, AI & IoT Framework
 
-[![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://python.org)
+[![Python](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.0.1-red.svg)](https://github.com/hasapi/hasapi)
+[![Version](https://img.shields.io/badge/Version-0.3.0-red.svg)](https://github.com/Haslab-dev/KilatPy/releases)
+[![Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-black.svg)](https://haslab-dev.github.io/KilatPy/)
 
-**HasAPI** is a modern Python web framework designed for building AI-native APIs and interactive UIs. It combines the power of FastAPI-style APIs with Gradio-like UI components, plus native support for LLMs, RAG systems, embeddings, and templates.
+**KilatPy** (`hasapi`) is a native-accelerated Python web, AI, and IoT edge framework powered by **Granian RSGI** (Rust Hyper + Tokio), `orjson`, and **Pydantic v2** — delivering 70K+ req/s with built-in production resilience, LLM/RAG primitives, and an opt-in pure-stdlib IoT protocol suite.
 
-## 🎯 Why HasAPI?
+📖 **Documentation:** [https://haslab-dev.github.io/KilatPy/](https://haslab-dev.github.io/KilatPy/)
 
-- **🚀 Fast** - Up to 2.92x faster than FastAPI in real-world scenarios
-- **🤖 AI-Native** - Built-in LLM, RAG, and embeddings support
-- **🎨 UI Components** - Gradio-like interface components for rapid prototyping
-- **📄 Template Engine** - File-based HTML templates with Python f-string syntax
-- **🔌 Pluggable** - Modular architecture with swappable backends
-- **💾 Database-Ready** - Abstract storage layers for easy SQLite/PostgreSQL integration
-- **📦 Lightweight** - Install only what you need
+## 🎯 Highlights
+
+- **🚀 Granian RSGI Transport** — Native `__rsgi__` implementation skipping ASGI dictionary allocations, plus full ASGI 3.0 (`__call__`) compatibility for Uvicorn and `httpx.ASGITransport`.
+- **🧬 Pydantic v2 Typed Binding** — Zero-overhead lazy request parsing with `request.bind_model(...)` backed by Rust `pydantic-core`, plus RFC 9457 `FastProblemResponse`.
+- **🛡️ Production & Resilience Stack** — Built-in `recover()`, `request_id()`, `cors()`, `secure_headers()`, `csrf()`, `metrics()`, `compress()` (Zstd/Gzip/Deflate), `rate_limit()`, `timeout()`, `trace_context()`, `structured_logger()`, `idempotency()`, `concurrency_limiter()`, and `CircuitBreaker`.
+- **📡 IoT Protocol Suite (`hasapi.iot`)** — Pure-stdlib embedded MQTT v3.1.1 broker (`MqttBroker` over `asyncio`), CoAP over UDP (`CoapRouter`), RFC 8949 CBOR (`cbor_encode`/`cbor_decode`), device `ShadowStore`, and OTA firmware routes (`register_ota_routes` with `206 Partial Content`).
+- **🤖 AI-Native Layer** — Built-in LLM clients, RAG pipelines, embeddings, in-memory/FAISS vector stores, WebSockets, and `FastSSEResponse` token streaming.
 
 ## 📦 Installation
 
 ```bash
-# Core framework only
-pip install hasapi
+# Core framework
+pip install kilatpy
 
-# With AI support (LLM, RAG, Embeddings)
-pip install hasapi[ai]
+# With AI & Vector extras
+pip install "kilatpy[ai,vector]"
 
-# With all features
-pip install hasapi[all]
+# Or with uv
+uv add kilatpy
 ```
 
 ## 🏁 Quick Start
 
-### Minimal API
-
 ```python
-from hasapi import HasAPI, JSONResponse
+from pydantic import BaseModel
+from kilatpy import KilatPy, FastRequest, cors, request_id, secure_headers, metrics
 
-app = HasAPI(title="My API", version="1.0.0")
+app = KilatPy(title="KilatPy API")
+app.use(request_id())
+app.use(secure_headers())
+app.use(cors())
+app.use(metrics())
+
+class CreateItem(BaseModel):
+    name: str
+    qty: int
 
 @app.get("/")
-async def root(request):
-    return JSONResponse({"message": "Hello from HasAPI!"})
+async def root():
+    return {"message": "Hello from KilatPy!"}
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+@app.post("/items")
+async def create_item(request: FastRequest):
+    item = await request.bind_model(CreateItem)
+    return {"created": item.model_dump()}
 ```
 
-### AI Chatbot
+Run with Granian RSGI:
 
-```python
-import os
-from hasapi import HasAPI, JSONResponse
-from hasapi.ai import LLM, ConversationManager
-
-llm = LLM(provider="openai", api_key=os.getenv("OPENAI_API_KEY"))
-conversation_manager = ConversationManager()
-
-app = HasAPI(title="AI Chatbot")
-
-@app.post("/chat/{conversation_id}")
-async def chat(request, conversation_id: str):
-    body = await request.json()
-    message = body.get("message", "")
-    
-    conversation = conversation_manager.get_or_create_conversation(conversation_id)
-    conversation.add_message("user", message)
-    
-    messages = [{"role": "system", "content": "You are a helpful AI assistant."}]
-    messages.extend(conversation.get_context())
-    
-    result = await llm.chat(messages, temperature=0.7)
-    conversation.add_message("assistant", result["content"])
-    
-    return JSONResponse({"response": result["content"]})
+```bash
+granian --interface rsgi --workers 4 --host 127.0.0.1 --port 8000 app:app
 ```
 
-### RAG System
+## 📡 IoT Protocol Suite (`hasapi.iot`)
 
 ```python
-import os
-from hasapi import HasAPI, JSONResponse
-from hasapi.ai import LLM, RAG, Embeddings
-from hasapi.ai.vectors import InMemoryVectorStore
-
-llm = LLM("openai", api_key=os.getenv("OPENAI_API_KEY"))
-embeddings = Embeddings("openai", api_key=os.getenv("OPENAI_API_KEY"))
-vector_store = InMemoryVectorStore(dimension=embeddings.get_dimension())
-rag = RAG(embeddings=embeddings, llm=llm, vector_store=vector_store)
-
-app = HasAPI(title="RAG Knowledge Base")
-
-@app.post("/documents")
-async def upload_document(request):
-    body = await request.json()
-    doc_ids = await rag.add_texts([body.get("text", "")])
-    return JSONResponse({"id": doc_ids[0]})
-
-@app.post("/chat")
-async def rag_chat(request):
-    body = await request.json()
-    result = await rag.answer(body.get("message", ""), top_k=3)
-    return JSONResponse({"answer": result["answer"], "sources": result["sources"]})
-```
-
-## 🎨 UI Components
-
-```python
-from hasapi import HasAPI
-from hasapi.ui import UI, Textbox, Text
-from hasapi.templates import default_layout, TemplateResponse
-
-def analyze_sentiment(text):
-    positive = ["good", "great", "awesome", "love", "happy"]
-    negative = ["bad", "terrible", "hate", "sad", "awful"]
-    text_lower = text.lower()
-    pos = sum(1 for w in positive if w in text_lower)
-    neg = sum(1 for w in negative if w in text_lower)
-    if pos > neg: return "😊 Positive"
-    elif neg > pos: return "😢 Negative"
-    return "😐 Neutral"
-
-app = HasAPI(title="Sentiment Analysis")
-
-sentiment_ui = UI(
-    fn=analyze_sentiment,
-    inputs=Textbox(label="Enter text"),
-    outputs=Text(label="Sentiment"),
-    title="📝 Sentiment Analysis"
+from kilatpy import KilatPy, FastSSEResponse
+from hasapi.iot import (
+    MqttBroker,
+    CoapRouter,
+    ShadowStore,
+    cbor_encode,
+    cbor_decode,
+    register_ota_routes,
 )
 
-@app.get("/")
-async def sentiment_page(request):
-    layout = default_layout(sentiment_ui.title)
-    return TemplateResponse(
-        template_string=layout.wrap(sentiment_ui._render_template()),
-        title=sentiment_ui.title,
-        custom_js=sentiment_ui._get_javascript()
-    )
+app = KilatPy(title="KilatPy IoT Gateway")
+broker = MqttBroker()
+coap = CoapRouter()
+shadows = ShadowStore(broker=broker)
 
-sentiment_ui._setup_api_endpoint(app)
+@broker.handle("sensors/+/telemetry")
+async def on_telemetry(topic: str, payload: bytes, client_id: str):
+    device_id = topic.split("/")[1]
+    shadows.update_reported(device_id, cbor_decode(payload))
+
+@coap.get("/ping")
+async def coap_ping(req):
+    return cbor_encode({"ok": True})
+
+@app.get("/events/iot")
+async def iot_sse():
+    return FastSSEResponse(broker.sse_bridge("sensors/#"))
+
+register_ota_routes(app, prefix="/ota", firmware_dir="./firmware")
+# Start in lifespan: await broker.start("0.0.0.0", 1883); await coap.start("0.0.0.0", 5683)
 ```
 
-## 🤖 AI Features
-
-### LLM Support
+## 🛡️ Resilience & Observability
 
 ```python
-from hasapi.ai import LLM
-
-llm = LLM("openai", api_key="sk-...")
-# or: LLM("claude", api_key="sk-ant-...")
-# or: LLM("openai", api_key="...", base_url="https://api.groq.com/v1")
-
-response = await llm.chat([
-    {"role": "system", "content": "You are helpful"},
-    {"role": "user", "content": "Hello!"}
-])
-```
-
-### RAG
-
-```python
-from hasapi.ai import RAG, Embeddings, LLM
-
-rag = RAG(
-    embeddings=Embeddings("openai", api_key="..."),
-    llm=LLM("openai", api_key="...")
+from kilatpy import (
+    KilatPy,
+    recover,
+    compress,
+    csrf,
+    trace_context,
+    structured_logger,
+    idempotency,
+    concurrency_limiter,
+    CircuitBreaker,
 )
 
-await rag.add_texts(["Document 1", "Document 2"])
-result = await rag.answer("What is in the documents?")
+app = KilatPy(max_body_bytes=4 * 1024 * 1024)
+app.use(recover())
+app.use(trace_context())
+app.use(structured_logger())
+app.use(compress())  # Zstd / Gzip / Deflate
+app.use(csrf())
+app.use(idempotency())
+app.use(concurrency_limiter(max_concurrent=256))
+
+upstream_cb = CircuitBreaker(failure_threshold=5, recovery_timeout=30.0)
 ```
-
-## 🔧 Middleware
-
-```python
-from hasapi.middleware import CORSMiddleware, JWTAuthMiddleware
-
-app.middleware(CORSMiddleware(allow_origins=["*"]))
-app.middleware(JWTAuthMiddleware(secret_key="your-secret"))
-```
-
-## 📚 Examples
-
-- `examples/minimal_api.py` - Basic REST API
-- `examples/simple_chatbot.py` - AI chatbot
-- `examples/simple_rag.py` - RAG system
-- `examples/full_api.py` - Complete REST API with auth
-- `examples/simple_demo.py` - UI components demo
-
-## 🔗 API Documentation
-
-HasAPI automatically generates OpenAPI/Swagger docs at `/docs`.
 
 ## 📄 License
 
-MIT License - See [LICENSE](LICENSE)
-
----
-
-**Built with ❤️ for the AI developer community**
+MIT License — See [LICENSE](LICENSE).

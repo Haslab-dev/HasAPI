@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatPy</span>
-        <span class="brand-ver">v0.1.0</span>
+        <span class="brand-ver">v0.3.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -41,7 +41,7 @@
           <h1>70K+ req/s in Python. Built for Web API &amp; AI.</h1>
           <p class="lead" style="margin-top:20px;">A native-accelerated Python web and AI framework powered by Granian RSGI (Rust Hyper + Tokio), orjson, and Pydantic v2 — delivering 2.6x–5.5x the throughput of FastAPI with built-in LLM, RAG, Vector DB, and SSE streaming.</p>
           <div class="install-bar">
-            <code id="hero-install">uv add kilatpy</code>
+            <code id="hero-install">pip install kilatpy</code>
             <button class="copy-btn" data-copy="hero-install">COPY</button>
           </div>
           <div class="hero-actions">
@@ -105,11 +105,11 @@
     <span>Terminal — Install</span>
     <button class="copy-btn" data-copy="inst-1">COPY</button>
   </div>
-  <pre id="inst-1">uv add kilatpy
-# Or with pip:
-pip install kilatpy
+  <pre id="inst-1">pip install kilatpy
 # With AI &amp; Vector extras:
-pip install &quot;kilatpy[ai,vector]&quot;</pre>
+pip install &quot;kilatpy[ai,vector]&quot;
+# Or with uv:
+uv add kilatpy</pre>
 </div>
           </div>
           <div>
@@ -185,6 +185,7 @@ curl &quot;http://127.0.0.1:8000/users/42?name=kilat&quot;</pre>
             <a href="#doc-routing">Routing &amp; Groups</a>
             <a href="#doc-context">Context &amp; Binding</a>
             <a href="#doc-middleware">Built-in Middlewares</a>
+            <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
           <div>
@@ -214,7 +215,7 @@ async def webhook(request: FastRequest):
 
             <div class="doc-block" id="doc-context">
               <h3>Context, Extractors &amp; Responses</h3>
-              <p class="lead" style="font-size:0.94rem;">Zero-overhead lazy request parsing with typed binding, JSON/HTML/Text/Redirect responses, and streaming.</p>
+              <p class="lead" style="font-size:0.94rem;">Zero-overhead lazy request parsing with typed binding, JSON/HTML/Text/Redirect responses, RFC 9457 <code>FastProblemResponse</code>, and SSE streaming.</p>
               <div class="code-wrap">
   <div class="code-head">
     <span>app/api/items.py</span>
@@ -245,12 +246,57 @@ async def create_item(request: FastRequest):
 <tr><td><code>cors()</code></td><td>Pre-computed CORS + OPTIONS preflight</td><td><code>app.use(cors())</code></td></tr>
 <tr><td><code>secure_headers()</code></td><td>HSTS, X-Frame-Options, nosniff, CSP</td><td><code>app.use(secure_headers())</code></td></tr>
 <tr><td><code>basic_auth / bearer_auth</code></td><td>Constant-time Basic &amp; Bearer auth</td><td><code>app.use(bearer_auth(token=&#x27;...&#x27;))</code></td></tr>
-<tr><td><code>etag / cache / compress</code></td><td>SHA-256 304 ETag, GET cache, gzip</td><td><code>app.use(etag(weak=True))</code></td></tr>
+<tr><td><code>etag / cache / compress()</code></td><td>SHA-256 304 ETag, GET cache, Zstd/Gzip/Deflate</td><td><code>app.use(compress())</code></td></tr>
 <tr><td><code>rate_limit / timeout</code></td><td>Fixed-window limiter &amp; 504 timeout</td><td><code>app.use(timeout(seconds=5.0))</code></td></tr>
 <tr><td><code>healthcheck / timing</code></td><td>/livez /readyz &amp; Server-Timing</td><td><code>app.use(healthcheck())</code></td></tr>
+<tr><td><code>csrf() / metrics()</code></td><td>Double-submit CSRF &amp; Prometheus metrics</td><td><code>app.use(metrics())</code></td></tr>
+<tr><td><code>trace_context() / structured_logger()</code></td><td>W3C traceparent &amp; JSON structured logs</td><td><code>app.use(trace_context())</code></td></tr>
+<tr><td><code>idempotency() / concurrency_limiter()</code></td><td>Idempotency-Key replay &amp; in-flight cap</td><td><code>app.use(idempotency())</code></td></tr>
+<tr><td><code>CircuitBreaker</code></td><td>Upstream failure isolation &amp; half-open probe</td><td><code>cb = CircuitBreaker()</code></td></tr>
 <tr><td><code>serve_static()</code></td><td>Path-traversal-safe static serving</td><td><code>app.static(&#x27;/static&#x27;, &#x27;./public&#x27;)</code></td></tr></tbody>
                 </table>
               </div>
+            </div>
+
+            <div class="doc-block" id="doc-iot">
+              <h3>IoT Protocol Suite (<code>hasapi.iot</code>)</h3>
+              <p class="lead" style="font-size:0.94rem;">Pure-stdlib IoT edge &amp; gateway primitives: embedded MQTT v3.1.1 broker over <code>asyncio</code> (<code>MqttBroker</code> with <code>handle</code>, <code>publish</code>, <code>sse_bridge</code>, <code>start</code>), CoAP over UDP (<code>CoapRouter</code>), RFC 8949 CBOR (<code>cbor_encode</code> / <code>cbor_decode</code>), device <code>ShadowStore</code>, and <code>register_ota_routes</code> with HTTP <code>206 Partial Content</code> range streaming.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>app/iot_gateway.py</span>
+    <button class="copy-btn" data-copy="doc-iot-code">COPY</button>
+  </div>
+  <pre id="doc-iot-code">from kilatpy import KilatPy, FastSSEResponse
+from hasapi.iot import (
+    MqttBroker,
+    CoapRouter,
+    ShadowStore,
+    cbor_encode,
+    cbor_decode,
+    register_ota_routes,
+)
+
+app = KilatPy(title=&quot;KilatPy IoT Gateway&quot;)
+broker = MqttBroker()
+coap = CoapRouter()
+shadows = ShadowStore(broker=broker)
+
+@broker.handle(&quot;sensors/+/telemetry&quot;)
+async def on_telemetry(topic: str, payload: bytes, client_id: str):
+    device_id = topic.split(&quot;/&quot;)[1]
+    shadows.update_reported(device_id, cbor_decode(payload))
+
+@coap.get(&quot;/ping&quot;)
+async def coap_ping(req):
+    return cbor_encode({&quot;ok&quot;: True})
+
+@app.get(&quot;/events/iot&quot;)
+async def iot_sse():
+    return FastSSEResponse(broker.sse_bridge(&quot;sensors/#&quot;))
+
+register_ota_routes(app, prefix=&quot;/ota&quot;, firmware_dir=&quot;./firmware&quot;)
+# Start in lifespan: await broker.start(&quot;0.0.0.0&quot;, 1883); await coap.start(&quot;0.0.0.0&quot;, 5683)</pre>
+</div>
             </div>
 
             <div class="doc-block" id="doc-architecture">
@@ -356,7 +402,8 @@ async def stream_chat(request: FastRequest):
         <div data-tabs>
           <div class="tabs"><button class="tab-btn active">RAG Pipeline</button>
 <button class="tab-btn">Production Stack</button>
-<button class="tab-btn">Static Files</button></div>
+<button class="tab-btn">Static Files</button>
+<button class="tab-btn">IoT MQTT Broker + SSE</button></div>
           <div class="tab-panel active"><div class="code-wrap">
   <div class="code-head">
     <span>rag.py</span>
@@ -389,6 +436,25 @@ app.use(healthcheck())</pre>
   </div>
   <pre id="ex-2">app.static(&quot;/assets&quot;, &quot;./public&quot;)
 # Automatically blocks path traversal (../) with 403 Forbidden</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>iot_mqtt_sse.py</span>
+    <button class="copy-btn" data-copy="ex-3">COPY</button>
+  </div>
+  <pre id="ex-3">from kilatpy import KilatPy, FastSSEResponse
+from hasapi.iot import MqttBroker
+
+app = KilatPy(title=&quot;IoT Telemetry&quot;)
+broker = MqttBroker()
+
+@broker.handle(&quot;devices/+/status&quot;)
+async def on_status(topic: str, payload: bytes, client_id: str):
+    await broker.publish(&quot;alerts/status&quot;, payload)
+
+@app.get(&quot;/stream&quot;)
+async def stream():
+    return FastSSEResponse(broker.sse_bridge(&quot;devices/#&quot;))</pre>
 </div></div>
         </div>
       </div>
