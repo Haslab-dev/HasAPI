@@ -1,5 +1,14 @@
 # Changelog — KilatPy
 
+## [0.4.0] - 2026-12-16
+
+### Added
+- **Unified `Store` Interface (`hasapi.store`)**: Async `Store` ABC (`get`, `set`, `delete`, `incr`) + `MemoryStore` with TTL expiration.
+- **Background Jobs, Cron & Webhooks (`hasapi.jobs`)**: `JobQueue` (asyncio worker pool, exponential backoff retry, DLQ, graceful shutdown), `CronScheduler` (`every` + 5-field `schedule`), and HMAC-SHA256 `sign_webhook` / `verify_webhook` (anti-replay) / `webhook_verifier` / `deliver_webhook`.
+- **Model Context Protocol (`hasapi.mcp`)**: `McpServer` (`@mcp.tool`, `@mcp.resource`, `@mcp.prompt`, `.mount()`) serving JSON-RPC 2.0 `POST` + `GET` SSE.
+- **IoT & Edge Security (`hasapi.iot`)**: RFC 6455 MQTT over WebSockets (`broker.start_ws()`, `broker.ws_handler()`) + mTLS (`create_mtls_context()`, `mtls_auth()`).
+- **CBOR-RPC (`hasapi.iot`)**: `CborRpcServer` & `CborRpcClient` over `POST application/cbor`.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

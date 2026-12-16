@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import ssl
 import struct
 from dataclasses import dataclass
 from typing import (
@@ -613,8 +614,10 @@ class MqttBroker:
 
     def __init__(self) -> None:
         self._server: Optional[asyncio.AbstractServer] = None
+        self._ws_server: Optional[asyncio.AbstractServer] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._port: int = 0
+        self._ws_port: int = 0
         self._sessions: Set[_ClientSession] = set()
         self._client_tasks: Set[asyncio.Task] = set()
         self._retained: Dict[str, bytes] = {}
@@ -625,6 +628,10 @@ class MqttBroker:
     @property
     def port(self) -> int:
         return self._port
+
+    @property
+    def ws_port(self) -> int:
+        return self._ws_port
 
     def on_auth(self, fn: Callable) -> Callable:
         """Register an authentication callback `fn(client_id, username, password) -> bool`."""
@@ -646,13 +653,53 @@ class MqttBroker:
 
         return decorator
 
-    async def start(self, host: str = "127.0.0.1", port: int = 1883) -> None:
-        """Start the MQTT TCP server."""
+    async def start(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 1883,
+        ssl_context: Optional[ssl.SSLContext] = None,
+    ) -> None:
+        """Start the MQTT TCP (or TLS/mTLS) server."""
         self._loop = asyncio.get_running_loop()
-        self._server = await asyncio.start_server(self._on_client, host, port)
+        self._server = await asyncio.start_server(
+            self._on_client,
+            host,
+            port,
+            ssl=ssl_context,
+        )
         sockets = self._server.sockets
         if sockets:
             self._port = sockets[0].getsockname()[1]
+
+    def ws_handler(self) -> Callable[[asyncio.StreamReader, asyncio.StreamWriter], Any]:
+        """Return an asyncio stream handler for MQTT-over-WebSockets (RFC 6455)."""
+        from .mqtt_ws import handle_mqtt_ws_connection
+
+        async def _handler(
+            reader: asyncio.StreamReader,
+            writer: asyncio.StreamWriter,
+        ) -> None:
+            await handle_mqtt_ws_connection(self, reader, writer)
+
+        return _handler
+
+    async def start_ws(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 8083,
+        ssl_context: Optional[ssl.SSLContext] = None,
+    ) -> None:
+        """Start an embedded MQTT-over-WebSockets server."""
+        self._loop = asyncio.get_running_loop()
+        self._ws_server = await asyncio.start_server(
+            self.ws_handler(),
+            host,
+            port,
+            ssl=ssl_context,
+        )
+        sockets = self._ws_server.sockets
+        if sockets:
+            self._ws_port = sockets[0].getsockname()[1]
 
     async def close(self) -> None:
         """Close all client connections and shut down the broker."""
@@ -672,6 +719,11 @@ class MqttBroker:
             self._server.close()
             await self._server.wait_closed()
             self._server = None
+
+        if self._ws_server is not None:
+            self._ws_server.close()
+            await self._ws_server.wait_closed()
+            self._ws_server = None
 
         self._sessions.clear()
         self._client_tasks.clear()

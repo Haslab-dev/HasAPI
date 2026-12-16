@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatPy</span>
-        <span class="brand-ver">v0.3.0</span>
+        <span class="brand-ver">v0.4.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -186,6 +186,7 @@ curl &quot;http://127.0.0.1:8000/users/42?name=kilat&quot;</pre>
             <a href="#doc-context">Context &amp; Binding</a>
             <a href="#doc-middleware">Built-in Middlewares</a>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
+            <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
           <div>
@@ -296,6 +297,58 @@ async def iot_sse():
 
 register_ota_routes(app, prefix=&quot;/ota&quot;, firmware_dir=&quot;./firmware&quot;)
 # Start in lifespan: await broker.start(&quot;0.0.0.0&quot;, 1883); await coap.start(&quot;0.0.0.0&quot;, 5683)</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-ai-jobs">
+              <h3>Jobs, MCP, Store &amp; Edge Security (v0.4.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Pure-stdlib production primitives: TTL-backed <code>hasapi.store.MemoryStore</code>, <code>hasapi.jobs</code> (<code>JobQueue</code> with retries/DLQ, <code>CronScheduler</code>, and HMAC-SHA256 <code>webhook_verifier</code>), <code>hasapi.mcp.McpServer</code> (JSON-RPC 2.0 + SSE), MQTT-over-WebSockets (<code>broker.start_ws()</code>) with mTLS (<code>create_mtls_context()</code> / <code>mtls_auth()</code>), and <code>CborRpcServer</code> / <code>CborRpcClient</code>.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>app/v04_features.py</span>
+    <button class="copy-btn" data-copy="doc-ai-jobs-code">COPY</button>
+  </div>
+  <pre id="doc-ai-jobs-code">from kilatpy import KilatPy
+from hasapi.store import MemoryStore
+from hasapi.jobs import JobQueue, CronScheduler, webhook_verifier
+from hasapi.mcp import McpServer
+from hasapi.iot import (
+    MqttBroker, create_mtls_context, mtls_auth,
+    CborRpcServer, CborRpcClient,
+)
+
+app = KilatPy(title=&quot;KilatPy v0.4.0&quot;)
+store = MemoryStore()
+queue = JobQueue(concurrency=4)
+cron = CronScheduler()
+mcp = McpServer(name=&quot;kilatpy-mcp&quot;)
+rpc = CborRpcServer()
+
+@queue.register(&quot;send_welcome&quot;)
+async def send_welcome(payload):
+    await store.set(f&quot;welcomed:{payload['id']}&quot;, True, ttl=3600)
+
+@cron.schedule(&quot;*/5 * * * *&quot;, &quot;health_sync&quot;)
+async def health_sync():
+    await store.incr(&quot;ticks&quot;)
+
+@mcp.tool()
+async def get_status(device_id: str) -&gt; dict:
+    return {&quot;device_id&quot;: device_id, &quot;ok&quot;: True}
+
+@rpc.register(&quot;device.ping&quot;)
+def ping(node: str) -&gt; dict:
+    return {&quot;pong&quot;: node}
+
+app.use(webhook_verifier(secret=&quot;whsec_...&quot;))
+app.use(mtls_auth(allowed_cns=[&quot;edge-gateway-1&quot;]))
+mcp.mount(app, path=&quot;/mcp&quot;)
+rpc.mount(app, path=&quot;/rpc&quot;)
+
+# MQTT-over-WebSockets + mTLS &amp; CBOR-RPC client:
+# ctx = create_mtls_context(&quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)
+# await MqttBroker().start_ws(&quot;0.0.0.0&quot;, 8083, ssl_context=ctx)
+# client = CborRpcClient(&quot;http://127.0.0.1:8000/rpc&quot;); await client.call(&quot;device.ping&quot;, {&quot;node&quot;: &quot;gw-1&quot;})</pre>
 </div>
             </div>
 

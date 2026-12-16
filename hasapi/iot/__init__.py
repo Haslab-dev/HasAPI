@@ -81,6 +81,23 @@ from .mqtt import (
     match_topic,
     read_packet,
 )
+from .mqtt_ws import (
+    OP_BINARY,
+    OP_CLOSE,
+    OP_CONTINUATION,
+    OP_PING,
+    OP_PONG,
+    OP_TEXT,
+    WS_MAGIC,
+    WebSocketProtocolError,
+    compute_accept_key,
+    encode_ws_frame,
+    handle_mqtt_ws_connection,
+    read_ws_frame,
+    ws_server,
+)
+from .rpc import CborRpcClient, CborRpcError, CborRpcServer
+from .tls import create_client_mtls_context, create_mtls_context, mtls_auth
 
 __all__ = [
     # CBOR
@@ -163,4 +180,26 @@ __all__ = [
     # Gateway
     "ShadowStore",
     "register_ota_routes",
+    # MQTT over WebSockets
+    "WS_MAGIC",
+    "OP_CONTINUATION",
+    "OP_TEXT",
+    "OP_BINARY",
+    "OP_CLOSE",
+    "OP_PING",
+    "OP_PONG",
+    "WebSocketProtocolError",
+    "compute_accept_key",
+    "encode_ws_frame",
+    "read_ws_frame",
+    "handle_mqtt_ws_connection",
+    "ws_server",
+    # mTLS
+    "create_mtls_context",
+    "create_client_mtls_context",
+    "mtls_auth",
+    # CBOR-RPC
+    "CborRpcError",
+    "CborRpcServer",
+    "CborRpcClient",
 ]

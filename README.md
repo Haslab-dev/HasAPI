@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.3.0-red.svg)](https://github.com/Haslab-dev/KilatPy/releases)
+[![Version](https://img.shields.io/badge/Version-0.4.0-red.svg)](https://github.com/Haslab-dev/KilatPy/releases)
 [![Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-black.svg)](https://haslab-dev.github.io/KilatPy/)
 
 **KilatPy** (`hasapi`) is a native-accelerated Python web, AI, and IoT edge framework powered by **Granian RSGI** (Rust Hyper + Tokio), `orjson`, and **Pydantic v2** — delivering 70K+ req/s with built-in production resilience, LLM/RAG primitives, and an opt-in pure-stdlib IoT protocol suite.
@@ -122,6 +122,36 @@ app.use(idempotency())
 app.use(concurrency_limiter(max_concurrent=256))
 
 upstream_cb = CircuitBreaker(failure_threshold=5, recovery_timeout=30.0)
+```
+
+## ⚡ v0.4.0 Production, AI & Edge Security
+
+- **🗄️ `hasapi.store`** — Pluggable key-value `Store` interface with TTL-backed `MemoryStore` (`get`, `set`, `delete`, `incr`, `exists`).
+- **⚙️ `hasapi.jobs`** — Async `JobQueue` with retries & dead-letter queue (`dlq`), `CronScheduler` (`every` / `schedule` 5-field cron), and HMAC-SHA256 `webhook_verifier()` middleware.
+- **🤖 `hasapi.mcp`** — Built-in Model Context Protocol `McpServer` (`@mcp.tool()`, `@mcp.resource()`, `@mcp.prompt()`, `mcp.mount(app, "/mcp")`) over JSON-RPC 2.0 + SSE.
+- **🔐 MQTT-WS + mTLS** — Embedded MQTT-over-WebSockets via `broker.start_ws(..., ssl_context=create_mtls_context(...))` and HTTP client-cert enforcement with `mtls_auth()`.
+- **📡 CBOR-RPC** — Lightweight `CborRpcServer` (`rpc.mount(app, "/rpc")`) and async `CborRpcClient` over `application/cbor`.
+
+```python
+from kilatpy import KilatPy
+from hasapi.store import MemoryStore
+from hasapi.jobs import JobQueue, CronScheduler, webhook_verifier
+from hasapi.mcp import McpServer
+from hasapi.iot import MqttBroker, create_mtls_context, mtls_auth, CborRpcServer, CborRpcClient
+
+app = KilatPy(title="KilatPy v0.4.0")
+store = MemoryStore()
+queue = JobQueue(concurrency=4)
+cron = CronScheduler()
+mcp = McpServer()
+rpc = CborRpcServer()
+
+@mcp.tool()
+async def ping(node: str) -> dict:
+    return {"pong": node}
+
+mcp.mount(app, path="/mcp")
+rpc.mount(app, path="/rpc")
 ```
 
 ## 📄 License
