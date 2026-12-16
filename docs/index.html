@@ -35,11 +35,11 @@
         <div>
           <div class="hero-meta">
             <span>Python 3.10–3.14 · Granian RSGI (Rust)</span>
-            <span>FastAPI + AI-Native Parity</span>
+            <span>FastAPI + AI-Native + IoT Parity</span>
             <span>MIT License</span>
           </div>
           <h1>70K+ req/s in Python. Built for Web API &amp; AI.</h1>
-          <p class="lead" style="margin-top:20px;">A native-accelerated Python web and AI framework powered by Granian RSGI (Rust Hyper + Tokio), orjson, and Pydantic v2 — delivering 2.6x–5.5x the throughput of FastAPI with built-in LLM, RAG, Vector DB, and SSE streaming.</p>
+          <p class="lead" style="margin-top:20px;">A native-accelerated Python web, AI, and IoT framework powered by Granian RSGI (Rust Hyper + Tokio), orjson, and Pydantic v2 — delivering 2.6x–5.5x the throughput of FastAPI with built-in LLM/RAG/MCP, MQTT/CoAP/CBOR, Jobs/Cron, and Zstd/mTLS.</p>
           <div class="install-bar">
             <code id="hero-install">pip install kilatpy</code>
             <button class="copy-btn" data-copy="hero-install">COPY</button>
@@ -85,8 +85,8 @@
 </div>
 <div class="card">
   <span class="card-index">03</span>
-  <h3>AI-Native First-Class Layer</h3>
-  <p>Built-in LLM clients, RAG pipelines, embeddings, in-memory/FAISS vector stores, chat memory, WebSockets, and Server-Sent Events (SSE) token streaming.</p>
+  <h3>AI-Native &amp; IoT Edge Suite</h3>
+  <p>Built-in LLM/RAG, MCP JSON-RPC 2.0 server, MQTT + MQTT-over-WS broker, CoAP, CBOR-RPC, OTA range streaming, JobQueue/Cron, and Zstd/mTLS security.</p>
 </div>
       </div>
     </section>
@@ -187,6 +187,7 @@ curl &quot;http://127.0.0.1:8000/users/42?name=kilat&quot;</pre>
             <a href="#doc-middleware">Built-in Middlewares</a>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
+            <a href="#doc-parity">Kilat Space Parity Matrix</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
           <div>
@@ -239,29 +240,37 @@ async def create_item(request: FastRequest):
 
             <div class="doc-block" id="doc-middleware">
               <h3>Built-in Production Middlewares</h3>
+              <p class="lead" style="font-size:0.94rem;">Zero-dependency production middleware stack with Zstd/Gzip/Deflate compression, Prometheus metrics, W3C tracing, circuit breaking, and mTLS.</p>
               <div class="table-wrap">
                 <table>
                   <thead><tr><th>Middleware</th><th>Purpose</th><th>Usage</th></tr></thead>
-                  <tbody><tr><td><code>recover()</code></td><td>Exception &amp; HTTPException recovery</td><td><code>app.use(recover())</code></td></tr>
-<tr><td><code>request_id()</code></td><td>X-Request-ID propagation/generation</td><td><code>app.use(request_id())</code></td></tr>
-<tr><td><code>cors()</code></td><td>Pre-computed CORS + OPTIONS preflight</td><td><code>app.use(cors())</code></td></tr>
-<tr><td><code>secure_headers()</code></td><td>HSTS, X-Frame-Options, nosniff, CSP</td><td><code>app.use(secure_headers())</code></td></tr>
-<tr><td><code>basic_auth / bearer_auth</code></td><td>Constant-time Basic &amp; Bearer auth</td><td><code>app.use(bearer_auth(token=&#x27;...&#x27;))</code></td></tr>
-<tr><td><code>etag / cache / compress()</code></td><td>SHA-256 304 ETag, GET cache, Zstd/Gzip/Deflate</td><td><code>app.use(compress())</code></td></tr>
-<tr><td><code>rate_limit / timeout</code></td><td>Fixed-window limiter &amp; 504 timeout</td><td><code>app.use(timeout(seconds=5.0))</code></td></tr>
-<tr><td><code>healthcheck / timing</code></td><td>/livez /readyz &amp; Server-Timing</td><td><code>app.use(healthcheck())</code></td></tr>
-<tr><td><code>csrf() / metrics()</code></td><td>Double-submit CSRF &amp; Prometheus metrics</td><td><code>app.use(metrics())</code></td></tr>
-<tr><td><code>trace_context() / structured_logger()</code></td><td>W3C traceparent &amp; JSON structured logs</td><td><code>app.use(trace_context())</code></td></tr>
-<tr><td><code>idempotency() / concurrency_limiter()</code></td><td>Idempotency-Key replay &amp; in-flight cap</td><td><code>app.use(idempotency())</code></td></tr>
-<tr><td><code>CircuitBreaker</code></td><td>Upstream failure isolation &amp; half-open probe</td><td><code>cb = CircuitBreaker()</code></td></tr>
-<tr><td><code>serve_static()</code></td><td>Path-traversal-safe static serving</td><td><code>app.static(&#x27;/static&#x27;, &#x27;./public&#x27;)</code></td></tr></tbody>
+                  <tbody>
+                    <tr><td><code>recover()</code></td><td>Exception &amp; HTTPException recovery</td><td><code>app.use(recover())</code></td></tr>
+                    <tr><td><code>request_id()</code></td><td>X-Request-ID propagation &amp; generation</td><td><code>app.use(request_id())</code></td></tr>
+                    <tr><td><code>cors()</code></td><td>Pre-computed CORS + OPTIONS preflight</td><td><code>app.use(cors())</code></td></tr>
+                    <tr><td><code>secure_headers()</code></td><td>HSTS, X-Frame-Options, nosniff, CSP</td><td><code>app.use(secure_headers())</code></td></tr>
+                    <tr><td><code>basic_auth()</code> / <code>bearer_auth()</code></td><td>Constant-time Basic &amp; Bearer auth</td><td><code>app.use(bearer_auth(token=&quot;...&quot;))</code></td></tr>
+                    <tr><td><code>compress()</code></td><td>Zstd (RFC 8878), Gzip, and Deflate negotiation</td><td><code>app.use(compress(min_size=512))</code></td></tr>
+                    <tr><td><code>etag()</code> / <code>cache()</code></td><td>SHA-256 304 ETag &amp; GET response cache</td><td><code>app.use(etag())</code></td></tr>
+                    <tr><td><code>rate_limit()</code> / <code>timeout()</code></td><td>Fixed-window limiter &amp; 504 timeout</td><td><code>app.use(timeout(seconds=5.0))</code></td></tr>
+                    <tr><td><code>healthcheck()</code> / <code>timing()</code></td><td><code>/livez</code> <code>/readyz</code> &amp; Server-Timing</td><td><code>app.use(healthcheck())</code></td></tr>
+                    <tr><td><code>metrics()</code></td><td>Prometheus <code>/metrics</code> counter &amp; latency histograms</td><td><code>app.use(metrics())</code></td></tr>
+                    <tr><td><code>csrf()</code></td><td>Double-submit cookie CSRF protection</td><td><code>app.use(csrf())</code></td></tr>
+                    <tr><td><code>trace_context()</code> / <code>structured_logger()</code></td><td>W3C <code>traceparent</code> &amp; JSON structured logs</td><td><code>app.use(trace_context())</code></td></tr>
+                    <tr><td><code>idempotency()</code></td><td><code>Idempotency-Key</code> replay protection</td><td><code>app.use(idempotency())</code></td></tr>
+                    <tr><td><code>concurrency_limiter()</code></td><td>In-flight request cap with 503 backpressure</td><td><code>app.use(concurrency_limiter(max_concurrent=128))</code></td></tr>
+                    <tr><td><code>CircuitBreaker</code></td><td>Upstream failure isolation &amp; half-open probe</td><td><code>cb = CircuitBreaker(failure_threshold=5)</code></td></tr>
+                    <tr><td><code>webhook_verifier()</code></td><td>HMAC-SHA256 webhook signature verification</td><td><code>app.use(webhook_verifier(secret=&quot;whsec_...&quot;))</code></td></tr>
+                    <tr><td><code>mtls_auth()</code></td><td>Client certificate CN/SAN verification</td><td><code>app.use(mtls_auth(allowed_cns=[&quot;gw-1&quot;]))</code></td></tr>
+                    <tr><td><code>serve_static()</code></td><td>Path-traversal-safe static file serving</td><td><code>app.static(&quot;/static&quot;, &quot;./public&quot;)</code></td></tr>
+                  </tbody>
                 </table>
               </div>
             </div>
 
             <div class="doc-block" id="doc-iot">
               <h3>IoT Protocol Suite (<code>hasapi.iot</code>)</h3>
-              <p class="lead" style="font-size:0.94rem;">Pure-stdlib IoT edge &amp; gateway primitives: embedded MQTT v3.1.1 broker over <code>asyncio</code> (<code>MqttBroker</code> with <code>handle</code>, <code>publish</code>, <code>sse_bridge</code>, <code>start</code>), CoAP over UDP (<code>CoapRouter</code>), RFC 8949 CBOR (<code>cbor_encode</code> / <code>cbor_decode</code>), device <code>ShadowStore</code>, and <code>register_ota_routes</code> with HTTP <code>206 Partial Content</code> range streaming.</p>
+              <p class="lead" style="font-size:0.94rem;">Pure-stdlib IoT edge &amp; gateway primitives: embedded MQTT v3.1.1 broker over TCP (<code>start()</code>) and WebSockets (<code>start_ws()</code> / <code>ws_handler()</code>), mTLS (<code>create_mtls_context()</code> / <code>mtls_auth()</code>), CoAP over UDP (<code>CoapRouter</code>), RFC 8949 CBOR (<code>cbor_encode</code> / <code>cbor_decode</code>), device <code>ShadowStore</code>, and <code>register_ota_routes</code> with HTTP <code>206 Partial Content</code> range streaming.</p>
               <div class="code-wrap">
   <div class="code-head">
     <span>app/iot_gateway.py</span>
@@ -274,6 +283,8 @@ from hasapi.iot import (
     ShadowStore,
     cbor_encode,
     cbor_decode,
+    create_mtls_context,
+    mtls_auth,
     register_ota_routes,
 )
 
@@ -281,6 +292,8 @@ app = KilatPy(title=&quot;KilatPy IoT Gateway&quot;)
 broker = MqttBroker()
 coap = CoapRouter()
 shadows = ShadowStore(broker=broker)
+
+app.use(mtls_auth(allowed_cns=[&quot;edge-gateway-1&quot;]))
 
 @broker.handle(&quot;sensors/+/telemetry&quot;)
 async def on_telemetry(topic: str, payload: bytes, client_id: str):
@@ -295,14 +308,21 @@ async def coap_ping(req):
 async def iot_sse():
     return FastSSEResponse(broker.sse_bridge(&quot;sensors/#&quot;))
 
+@app.ws(&quot;/mqtt&quot;)
+async def mqtt_ws(ws):
+    await broker.ws_handler(ws)
+
 register_ota_routes(app, prefix=&quot;/ota&quot;, firmware_dir=&quot;./firmware&quot;)
-# Start in lifespan: await broker.start(&quot;0.0.0.0&quot;, 1883); await coap.start(&quot;0.0.0.0&quot;, 5683)</pre>
+# Lifespan: ctx = create_mtls_context(&quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)
+# await broker.start(&quot;0.0.0.0&quot;, 1883, ssl_context=ctx)
+# await broker.start_ws(&quot;0.0.0.0&quot;, 8083, ssl_context=ctx)
+# await coap.start(&quot;0.0.0.0&quot;, 5683)</pre>
 </div>
             </div>
 
             <div class="doc-block" id="doc-ai-jobs">
-              <h3>Jobs, MCP, Store &amp; Edge Security (v0.4.0)</h3>
-              <p class="lead" style="font-size:0.94rem;">Pure-stdlib production primitives: TTL-backed <code>hasapi.store.MemoryStore</code>, <code>hasapi.jobs</code> (<code>JobQueue</code> with retries/DLQ, <code>CronScheduler</code>, and HMAC-SHA256 <code>webhook_verifier</code>), <code>hasapi.mcp.McpServer</code> (JSON-RPC 2.0 + SSE), MQTT-over-WebSockets (<code>broker.start_ws()</code>) with mTLS (<code>create_mtls_context()</code> / <code>mtls_auth()</code>), and <code>CborRpcServer</code> / <code>CborRpcClient</code>.</p>
+              <h3>Jobs, MCP, Store &amp; CBOR-RPC (v0.4.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Pure-stdlib production primitives: TTL-backed <code>hasapi.store.MemoryStore</code>, <code>hasapi.jobs</code> (<code>JobQueue</code> with retries/DLQ, <code>CronScheduler</code>, and HMAC-SHA256 <code>webhook_verifier</code>), <code>hasapi.mcp.McpServer</code> (JSON-RPC 2.0 + SSE), and <code>CborRpcServer</code> / <code>CborRpcClient</code>.</p>
               <div class="code-wrap">
   <div class="code-head">
     <span>app/v04_features.py</span>
@@ -312,10 +332,7 @@ register_ota_routes(app, prefix=&quot;/ota&quot;, firmware_dir=&quot;./firmware&
 from hasapi.store import MemoryStore
 from hasapi.jobs import JobQueue, CronScheduler, webhook_verifier
 from hasapi.mcp import McpServer
-from hasapi.iot import (
-    MqttBroker, create_mtls_context, mtls_auth,
-    CborRpcServer, CborRpcClient,
-)
+from hasapi.iot import CborRpcServer, CborRpcClient
 
 app = KilatPy(title=&quot;KilatPy v0.4.0&quot;)
 store = MemoryStore()
@@ -341,15 +358,74 @@ def ping(node: str) -&gt; dict:
     return {&quot;pong&quot;: node}
 
 app.use(webhook_verifier(secret=&quot;whsec_...&quot;))
-app.use(mtls_auth(allowed_cns=[&quot;edge-gateway-1&quot;]))
 mcp.mount(app, path=&quot;/mcp&quot;)
 rpc.mount(app, path=&quot;/rpc&quot;)
 
-# MQTT-over-WebSockets + mTLS &amp; CBOR-RPC client:
-# ctx = create_mtls_context(&quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)
-# await MqttBroker().start_ws(&quot;0.0.0.0&quot;, 8083, ssl_context=ctx)
-# client = CborRpcClient(&quot;http://127.0.0.1:8000/rpc&quot;); await client.call(&quot;device.ping&quot;, {&quot;node&quot;: &quot;gw-1&quot;})</pre>
+# client = CborRpcClient(&quot;http://127.0.0.1:8000/rpc&quot;)
+# res = await client.call(&quot;device.ping&quot;, {&quot;node&quot;: &quot;gw-1&quot;})</pre>
 </div>
+            </div>
+
+            <div class="doc-block" id="doc-parity">
+              <h3>Kilat Space Parity Matrix</h3>
+              <p class="lead" style="font-size:0.94rem;">Consistent Clean Architecture, middleware contracts, and AI/IoT capabilities across the Kilat Web API Family.</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Capability</th>
+                      <th>KilatGo</th>
+                      <th>KilatRS</th>
+                      <th>KilatJS</th>
+                      <th>KilatPy</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Transport &amp; Router</td>
+                      <td><code>net/http</code> + Radix</td>
+                      <td>Hyper + Tokio + Matchit</td>
+                      <td>Bun / Node + Radix</td>
+                      <td>Granian RSGI + Segment Trie</td>
+                    </tr>
+                    <tr>
+                      <td>Compression</td>
+                      <td>Gzip / Zstd</td>
+                      <td>Gzip / Zstd / Brotli</td>
+                      <td>Gzip / Zstd / Deflate</td>
+                      <td><code>compress()</code> Zstd / Gzip / Deflate</td>
+                    </tr>
+                    <tr>
+                      <td>Observability &amp; Resilience</td>
+                      <td>Metrics, Trace, CB</td>
+                      <td>Metrics, Trace, CB</td>
+                      <td>Metrics, Trace, CB</td>
+                      <td><code>metrics()</code>, <code>trace_context()</code>, <code>CircuitBreaker</code></td>
+                    </tr>
+                    <tr>
+                      <td>IoT &amp; Edge Protocols</td>
+                      <td>MQTT / CoAP / CBOR</td>
+                      <td>MQTT / CoAP / CBOR</td>
+                      <td>MQTT / WS / CBOR</td>
+                      <td><code>MqttBroker</code> + WS, CoAP, CBOR-RPC, OTA</td>
+                    </tr>
+                    <tr>
+                      <td>AI &amp; Agentic Layer</td>
+                      <td>SSE / MCP</td>
+                      <td>SSE / MCP</td>
+                      <td>LLM / RAG / MCP</td>
+                      <td>LLM / RAG / FAISS / <code>McpServer</code></td>
+                    </tr>
+                    <tr>
+                      <td>Jobs, Store &amp; Security</td>
+                      <td>Store / Cron / mTLS</td>
+                      <td>Store / Cron / mTLS</td>
+                      <td>Store / Jobs / CSRF</td>
+                      <td><code>MemoryStore</code>, <code>JobQueue</code>, <code>CronScheduler</code>, mTLS</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div class="doc-block" id="doc-architecture">
@@ -451,63 +527,180 @@ async def stream_chat(request: FastRequest):
       <div class="wrap">
         <span class="section-label">05 / Cookbook</span>
         <h2>Examples</h2>
-        <p class="lead">Production-ready patterns you can copy directly into your service.</p>
+        <p class="lead">Production-ready Python patterns you can copy directly into your service.</p>
         <div data-tabs>
-          <div class="tabs"><button class="tab-btn active">RAG Pipeline</button>
-<button class="tab-btn">Production Stack</button>
-<button class="tab-btn">Static Files</button>
-<button class="tab-btn">IoT MQTT Broker + SSE</button></div>
+          <div class="tabs">
+            <button class="tab-btn active">AI &amp; Streaming SSE</button>
+            <button class="tab-btn">IoT MQTT Broker + WS + OTA</button>
+            <button class="tab-btn">AI MCP Server</button>
+            <button class="tab-btn">Jobs, Cron &amp; Webhooks</button>
+            <button class="tab-btn">CBOR-RPC &amp; Store</button>
+            <button class="tab-btn">mTLS &amp; Graceful Shutdown</button>
+          </div>
+
           <div class="tab-panel active"><div class="code-wrap">
   <div class="code-head">
-    <span>rag.py</span>
+    <span>ai_sse.py</span>
     <button class="copy-btn" data-copy="ex-0">COPY</button>
   </div>
-  <pre id="ex-0">from hasapi.ai.rag import RAGPipeline
+  <pre id="ex-0">from kilatpy import KilatPy, FastRequest, FastSSEResponse, compress
+from hasapi.ai.rag import RAGPipeline
 from hasapi.ai.vectors.memory import InMemoryVectorStore
 
-store = InMemoryVectorStore()
-# Index documents and query inside your service layer</pre>
+app = KilatPy(title=&quot;KilatPy AI Streaming&quot;)
+app.use(compress(min_size=512))
+vectors = InMemoryVectorStore()
+
+@app.post(&quot;/ai/stream&quot;)
+async def stream_answer(request: FastRequest):
+    body = await request.json()
+    prompt = body.get(&quot;prompt&quot;, &quot;Hello KilatPy&quot;)
+
+    async def tokens():
+        for word in f&quot;RAG response for: {prompt}&quot;.split():
+            yield f&quot;event: token\ndata: {word}\n\n&quot;
+        yield &quot;event: done\ndata: [DONE]\n\n&quot;
+
+    return FastSSEResponse(tokens())</pre>
 </div></div>
-<div class="tab-panel"><div class="code-wrap">
+
+          <div class="tab-panel"><div class="code-wrap">
   <div class="code-head">
-    <span>prod.py</span>
+    <span>iot_gateway.py</span>
     <button class="copy-btn" data-copy="ex-1">COPY</button>
   </div>
-  <pre id="ex-1">from kilatpy import KilatPy, recover, request_id, secure_headers, rate_limit, healthcheck
+  <pre id="ex-1">from kilatpy import KilatPy, FastSSEResponse
+from hasapi.iot import MqttBroker, ShadowStore, cbor_decode, register_ota_routes
 
-app = KilatPy(max_body_bytes=4 * 1024 * 1024)
-app.use(recover())
-app.use(request_id())
-app.use(secure_headers())
-app.use(rate_limit(max_requests=100, window_seconds=60))
-app.use(healthcheck())</pre>
-</div></div>
-<div class="tab-panel"><div class="code-wrap">
-  <div class="code-head">
-    <span>static.py</span>
-    <button class="copy-btn" data-copy="ex-2">COPY</button>
-  </div>
-  <pre id="ex-2">app.static(&quot;/assets&quot;, &quot;./public&quot;)
-# Automatically blocks path traversal (../) with 403 Forbidden</pre>
-</div></div>
-<div class="tab-panel"><div class="code-wrap">
-  <div class="code-head">
-    <span>iot_mqtt_sse.py</span>
-    <button class="copy-btn" data-copy="ex-3">COPY</button>
-  </div>
-  <pre id="ex-3">from kilatpy import KilatPy, FastSSEResponse
-from hasapi.iot import MqttBroker
-
-app = KilatPy(title=&quot;IoT Telemetry&quot;)
+app = KilatPy(title=&quot;IoT Edge Gateway&quot;)
 broker = MqttBroker()
+shadows = ShadowStore(broker=broker)
 
-@broker.handle(&quot;devices/+/status&quot;)
-async def on_status(topic: str, payload: bytes, client_id: str):
-    await broker.publish(&quot;alerts/status&quot;, payload)
+@broker.handle(&quot;devices/+/telemetry&quot;)
+async def on_telemetry(topic: str, payload: bytes, client_id: str):
+    device_id = topic.split(&quot;/&quot;)[1]
+    data = cbor_decode(payload)
+    shadows.update_reported(device_id, data)
+    await broker.publish(f&quot;devices/{device_id}/ack&quot;, b&quot;ok&quot;)
+
+@app.ws(&quot;/mqtt&quot;)
+async def mqtt_ws(ws):
+    await broker.ws_handler(ws)
 
 @app.get(&quot;/stream&quot;)
 async def stream():
-    return FastSSEResponse(broker.sse_bridge(&quot;devices/#&quot;))</pre>
+    return FastSSEResponse(broker.sse_bridge(&quot;devices/#&quot;))
+
+register_ota_routes(app, prefix=&quot;/ota&quot;, firmware_dir=&quot;./firmware&quot;)</pre>
+</div></div>
+
+          <div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>mcp_server.py</span>
+    <button class="copy-btn" data-copy="ex-2">COPY</button>
+  </div>
+  <pre id="ex-2">from kilatpy import KilatPy
+from hasapi.mcp import McpServer
+
+app = KilatPy(title=&quot;KilatPy MCP Agent&quot;)
+mcp = McpServer(name=&quot;kilatpy-tools&quot;, version=&quot;0.4.0&quot;)
+
+@mcp.tool(description=&quot;Query device telemetry status&quot;)
+async def get_device_status(device_id: str) -&gt; dict:
+    return {&quot;device_id&quot;: device_id, &quot;online&quot;: True, &quot;firmware&quot;: &quot;v2.1.0&quot;}
+
+@mcp.resource(&quot;config://gateway&quot;)
+def gateway_config() -&gt; dict:
+    return {&quot;region&quot;: &quot;ap-southeast-1&quot;, &quot;mqtt_port&quot;: 1883}
+
+mcp.mount(app, path=&quot;/mcp&quot;)
+# Exposes JSON-RPC 2.0 POST /mcp and SSE GET /mcp/sse</pre>
+</div></div>
+
+          <div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>jobs_cron.py</span>
+    <button class="copy-btn" data-copy="ex-3">COPY</button>
+  </div>
+  <pre id="ex-3">from kilatpy import KilatPy, FastRequest
+from hasapi.jobs import JobQueue, CronScheduler, webhook_verifier
+
+app = KilatPy(title=&quot;Jobs &amp; Webhooks&quot;)
+queue = JobQueue(concurrency=4, max_retries=3)
+cron = CronScheduler()
+
+@queue.register(&quot;send_email&quot;)
+async def send_email(payload: dict):
+    print(f&quot;Sending email to {payload['to']}&quot;)
+
+@cron.schedule(&quot;*/5 * * * *&quot;, &quot;cleanup_dlq&quot;)
+async def cleanup_dlq():
+    print(&quot;Running 5-minute maintenance tick&quot;)
+
+app.use(webhook_verifier(secret=&quot;whsec_live_secret&quot;))
+
+@app.post(&quot;/webhooks/stripe&quot;)
+async def stripe_webhook(request: FastRequest):
+    event = await request.json()
+    await queue.enqueue(&quot;send_email&quot;, {&quot;to&quot;: event.get(&quot;email&quot;)})
+    return {&quot;queued&quot;: True}</pre>
+</div></div>
+
+          <div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>cbor_rpc_store.py</span>
+    <button class="copy-btn" data-copy="ex-4">COPY</button>
+  </div>
+  <pre id="ex-4">from kilatpy import KilatPy, FastRequest
+from hasapi.store import MemoryStore
+from hasapi.iot import CborRpcServer, CborRpcClient
+
+app = KilatPy(title=&quot;CBOR-RPC &amp; Store&quot;)
+store = MemoryStore()
+rpc = CborRpcServer()
+
+@rpc.register(&quot;counter.incr&quot;)
+async def incr_counter(key: str, amount: int = 1) -&gt; dict:
+    value = await store.incr(key, amount=amount)
+    await store.expire(key, ttl=300)
+    return {&quot;key&quot;: key, &quot;value&quot;: value}
+
+@app.get(&quot;/cache/:key&quot;)
+async def read_cache(request: FastRequest):
+    val = await store.get(request.param(&quot;key&quot;))
+    return {&quot;value&quot;: val}
+
+rpc.mount(app, path=&quot;/rpc&quot;)
+# client = CborRpcClient(&quot;http://127.0.0.1:8000/rpc&quot;)
+# await client.call(&quot;counter.incr&quot;, {&quot;key&quot;: &quot;hits&quot;, &quot;amount&quot;: 1})</pre>
+</div></div>
+
+          <div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>mtls_shutdown.py</span>
+    <button class="copy-btn" data-copy="ex-5">COPY</button>
+  </div>
+  <pre id="ex-5">from contextlib import asynccontextmanager
+from kilatpy import KilatPy, healthcheck, metrics, trace_context
+from hasapi.iot import MqttBroker, create_mtls_context, mtls_auth
+
+broker = MqttBroker()
+
+@asynccontextmanager
+async def lifespan(app: KilatPy):
+    ctx = create_mtls_context(&quot;certs/server.crt&quot;, &quot;certs/server.key&quot;, &quot;certs/ca.crt&quot;)
+    await broker.start(&quot;0.0.0.0&quot;, 8883, ssl_context=ctx)
+    await broker.start_ws(&quot;0.0.0.0&quot;, 8083, ssl_context=ctx)
+    try:
+        yield
+    finally:
+        await broker.stop()
+
+app = KilatPy(title=&quot;mTLS Edge Service&quot;, lifespan=lifespan)
+app.use(trace_context())
+app.use(metrics())
+app.use(healthcheck())
+app.use(mtls_auth(allowed_cns=[&quot;edge-gateway-1&quot;]))</pre>
 </div></div>
         </div>
       </div>
