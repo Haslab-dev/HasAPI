@@ -19,6 +19,7 @@ class FastRequest:
         "path",
         "query_string",
         "path_params",
+        "domain_params",
         "state",
         "_headers_raw",
         "_headers",
@@ -29,6 +30,7 @@ class FastRequest:
         "_receive",
         "_scope",
         "_rsgi_proto",
+        "_app",
     )
 
     def __init__(
@@ -42,11 +44,13 @@ class FastRequest:
         scope: Optional[dict] = None,
         path_params: Optional[Dict[str, str]] = None,
         rsgi_proto: Any = None,
+        domain_params: Optional[Dict[str, str]] = None,
     ):
         self.method = method
         self.path = path
         self.query_string = query_string
         self.path_params = path_params if path_params is not None else {}
+        self.domain_params = domain_params if domain_params is not None else {}
         self.state: Dict[str, Any] = {}
 
         self._headers_raw = headers_raw if headers_raw is not None else []
@@ -58,6 +62,7 @@ class FastRequest:
         self._receive = receive
         self._scope = scope
         self._rsgi_proto = rsgi_proto
+        self._app: Any = None
 
     @classmethod
     def from_scope(cls, scope: dict, receive: Callable) -> "FastRequest":
@@ -204,6 +209,12 @@ class FastRequest:
 
     def get_query(self, name: str, default: Optional[str] = None) -> Optional[str]:
         return self.query_params.get(name, default)
+
+    def render(self, name: str, data: Optional[Dict[str, Any]] = None, status: int = 200) -> Any:
+        """Render a view template using the application's configured ViewEngine."""
+        if self._app is None:
+            raise RuntimeError("Request is not bound to an application instance")
+        return self._app.render(name, data, status=status)
 
     @property
     def content_type(self) -> str:

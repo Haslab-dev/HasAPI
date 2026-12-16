@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatPy</span>
-        <span class="brand-ver">v0.5.0</span>
+        <span class="brand-ver">v0.6.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -188,6 +188,7 @@ curl &quot;http://127.0.0.1:8000/users/42?name=kilat&quot;</pre>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
             <a href="#doc-fullstack">KilatDB, Auth, Storage &amp; Rooms</a>
+            <a href="#doc-view">Laravel Routing &amp; KilatView</a>
             <a href="#doc-parity">Kilat Space Parity Matrix</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
@@ -402,6 +403,46 @@ class User(BaseModel):
 async def list_users():
     sql, params = QueryBuilder(&quot;users&quot;).select(&quot;id&quot;, &quot;email&quot;).limit(50).build()
     return await db.fetch_all(sql, params, model=User)</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-view">
+              <h3>Laravel Routing &amp; KilatView (v0.6.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Fluent Laravel-style routing: named routes (<code>app.url()</code>), HMAC <code>app.signed_url()</code> + <code>signed()</code>, <code>.where_number()</code>, optional params (<code>/{id?}</code>), <code>app.resource()</code>, <code>app.domain()</code>, <code>method_override()</code>, <code>bind_model()</code>, and <code>hasapi.view.KilatView</code> via <code>app.render()</code> / <code>request.render()</code>.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>app/web.py</span>
+    <button class="copy-btn" data-copy="doc-view-code">COPY</button>
+  </div>
+  <pre id="doc-view-code">from kilatpy import KilatPy, FastRequest, method_override, signed
+from hasapi.db import KilatDB, bind_model
+from hasapi.view import KilatView
+
+app = KilatPy(title=&quot;KilatPy v0.6.0&quot;)
+db = KilatDB(&quot;sqlite:///app.db&quot;)
+app.set_signing_secret(&quot;super-secret&quot;)
+app.set_view_engine(KilatView(&quot;./views&quot;))
+app.use(method_override())
+
+@app.get(&quot;/users/{id?}&quot;, name=&quot;users.show&quot;).where_number(&quot;id&quot;)
+async def show_user(request: FastRequest):
+    return request.render(&quot;users/show&quot;, {&quot;id&quot;: request.param(&quot;id&quot;, &quot;me&quot;)})
+
+@app.get(&quot;/posts/{id}&quot;, middlewares=[bind_model(db, &quot;posts&quot;)])
+async def show_post(request: FastRequest):
+    return app.render(&quot;posts/show&quot;, {&quot;post&quot;: request.state[&quot;id&quot;]})
+
+@app.get(&quot;/verify&quot;, name=&quot;auth.verify&quot;, middlewares=[signed(&quot;super-secret&quot;)])
+async def verify():
+    return {&quot;verified&quot;: True}
+
+app.resource(&quot;/articles&quot;, ArticleController)
+with app.domain(&quot;{tenant}.example.com&quot;) as tenant_routes:
+    @tenant_routes.get(&quot;/&quot;)
+    async def tenant_home(request: FastRequest):
+        return {&quot;tenant&quot;: request.param(&quot;tenant&quot;)}
+
+signed_link = app.signed_url(&quot;auth.verify&quot;, expires_in=900)</pre>
 </div>
             </div>
 
@@ -642,7 +683,7 @@ register_ota_routes(app, prefix=&quot;/ota&quot;, firmware_dir=&quot;./firmware&
 from hasapi.mcp import McpServer
 
 app = KilatPy(title=&quot;KilatPy MCP Agent&quot;)
-mcp = McpServer(name=&quot;kilatpy-tools&quot;, version=&quot;0.5.0&quot;)
+mcp = McpServer(name=&quot;kilatpy-tools&quot;, version=&quot;0.6.0&quot;)
 
 @mcp.tool(description=&quot;Query device telemetry status&quot;)
 async def get_device_status(device_id: str) -&gt; dict:

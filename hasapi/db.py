@@ -719,6 +719,62 @@ class SqliteStore(Store):
             await self.db.close()
 
 
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def bind_model(
+    db: KilatDB,
+    table: str,
+    param_name: str = "id",
+    column: str = "id",
+    model_cls: Optional[Type[T]] = None,
+) -> Callable:
+    """
+    Laravel-style route model binding middleware.
+    Resolves `param_name` from `request.path_params` (or router match) against `table.column`,
+    attaching the record to `request.state[param_name]`, or returning 404 FastProblemResponse if not found.
+    """
+    if not _IDENT_RE.match(table):
+        raise ValueError(f"Invalid table name: {table!r}")
+    if not _IDENT_RE.match(column):
+        raise ValueError(f"Invalid column name: {column!r}")
+
+    sql = f"SELECT * FROM {table} WHERE {column} = ? LIMIT 1"
+
+    async def middleware(request: Any, call_next: Callable) -> Any:
+        from .core.response import FastProblemResponse
+
+        params = request.path_params
+        if not params and getattr(request, "_app", None) is not None:
+            engine = request._app._engine
+            _, matched_params = engine.router.match(request.method, request.path)
+            if matched_params:
+                params = matched_params
+
+        if param_name not in params:
+            return await call_next(request)
+
+        val = params[param_name]
+        row = await db.fetch_one(sql, (val,), model_cls=model_cls)
+        if row is None:
+            return FastProblemResponse(
+                404,
+                "Not Found",
+                f"{table} '{val}' not found",
+                instance=request.path,
+            )
+
+        request.state[param_name] = row
+        bound = request.state.get("bound_models")
+        if not isinstance(bound, dict):
+            bound = {}
+            request.state["bound_models"] = bound
+        bound[param_name] = row
+        return await call_next(request)
+
+    return middleware
+
+
 __all__ = [
     "Dialect",
     "ExecResult",
@@ -726,4 +782,5 @@ __all__ = [
     "KilatDB",
     "Migrator",
     "SqliteStore",
+    "bind_model",
 ]

@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.5.0-red.svg)](https://github.com/Haslab-dev/KilatPy/releases)
+[![Version](https://img.shields.io/badge/Version-0.6.0-red.svg)](https://github.com/Haslab-dev/KilatPy/releases)
 [![Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-black.svg)](https://haslab-dev.github.io/KilatPy/)
 
 **KilatPy** (`hasapi`) is a native-accelerated Python web, AI, and IoT edge framework powered by **Granian RSGI** (Rust Hyper + Tokio), `orjson`, and **Pydantic v2** — delivering 70K+ req/s with built-in production resilience, LLM/RAG primitives, and an opt-in pure-stdlib IoT protocol suite.
@@ -170,6 +170,32 @@ from hasapi.rooms import RoomHub
 db = KilatDB("sqlite:///app.db")
 hub = RoomHub()
 storage = LocalStorage("./uploads")
+```
+
+## ⚡ v0.6.0 Laravel-Style Routing & KilatView
+
+- **🧭 Laravel-Style Routing** — Named routes (`name=...`, `app.url()`), HMAC-SHA256 `app.signed_url()` + `signed()` middleware, fluent regex constraints (`.where_number()`), optional params (`/{id?}`), `app.resource()` / `app.api_resource()`, `app.domain()` subdomain groups, `method_override()`, and `bind_model()` route-model binding.
+- **🎨 `hasapi.view` (`KilatView`)** — Zero-dependency Blade-style templating engine with AST caching, auto-XSS escaping, layouts (`@extends`/`@section`), and `app.render()` / `request.render()`.
+
+```python
+from kilatpy import KilatPy, FastRequest, method_override, signed
+from hasapi.db import KilatDB, bind_model
+from hasapi.view import KilatView
+
+app = KilatPy(title="KilatPy v0.6.0")
+app.set_signing_secret("super-secret")
+app.set_view_engine(KilatView("./views"))
+app.use(method_override())
+
+@app.get("/posts/{id?}", name="posts.show").where_number("id")
+async def show_post(request: FastRequest):
+    return request.render("posts/show", {"id": request.param("id", "latest")})
+
+@app.get("/invite", name="invite.accept", middlewares=[signed("super-secret")])
+async def accept_invite(request: FastRequest):
+    return {"invited": True}
+
+url = app.signed_url("invite.accept", expires_in=900)
 ```
 
 ## 📄 License

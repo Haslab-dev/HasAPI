@@ -33,6 +33,8 @@ class ExecutionEngine:
         "_error_handler",
         "_not_found_handler",
         "max_body_bytes",
+        "_laravel_registry",
+        "_app",
     )
 
     def __init__(self, max_body_bytes: int = 10 * 1024 * 1024) -> None:
@@ -43,6 +45,8 @@ class ExecutionEngine:
         self._error_handler: Optional[Callable] = None
         self._not_found_handler: Optional[Callable] = None
         self.max_body_bytes = max_body_bytes
+        self._laravel_registry: Any = None
+        self._app: Any = None
 
     def add_route(
         self,
@@ -85,6 +89,8 @@ class ExecutionEngine:
     def compile(self) -> None:
         if self._compiled:
             return
+        if self._laravel_registry is not None:
+            self._laravel_registry.compile()
         self.router.compile()
         self._build_pipeline()
         self._compiled = True
@@ -93,6 +99,9 @@ class ExecutionEngine:
         """HOT PATH."""
         if not self._compiled:
             self.compile()
+
+        if self._app is not None:
+            request._app = self._app
 
         # Check Content-Length limit before touching handler
         if self.max_body_bytes > 0:
@@ -118,38 +127,75 @@ class ExecutionEngine:
         return await self._dispatch_route(request)
 
     async def _dispatch_route(self, request: FastRequest) -> Any:
+        # Check domain-scoped routes first if any exist
+        if self._laravel_registry is not None and self._laravel_registry.has_domain_routes:
+            matched_domain = self._laravel_registry.match_domain(request)
+            if matched_domain is not None:
+                meta, entry, path_params, domain_params = matched_domain
+                request.domain_params = domain_params
+                combined_params = {**path_params, **domain_params}
+                request.path_params = combined_params
+                return await self._invoke_handler(
+                    request,
+                    meta.handler,
+                    entry.is_async,
+                    entry.takes_request,
+                    entry.has_kwargs,
+                    combined_params,
+                )
+
         route, params = self.router.match(request.method, request.path)
         if route is None:
             return await self._handle_not_found(request)
 
-        request.path_params = params
+        if self._laravel_registry is not None and not self._laravel_registry.check_constraints(route, params):
+            return await self._handle_not_found(request)
 
+        request.path_params = params
+        return await self._invoke_handler(
+            request,
+            route.handler,
+            route.is_async,
+            route.takes_request,
+            route.has_kwargs,
+            params,
+        )
+
+    async def _invoke_handler(
+        self,
+        request: FastRequest,
+        handler: Callable,
+        is_async: bool,
+        takes_request: bool,
+        has_kwargs: bool,
+        params: dict,
+    ) -> Any:
         try:
-            if route.is_async:
-                if route.takes_request:
-                    if route.has_kwargs:
-                        result = await route.handler(request, **params)
+            if is_async:
+                if takes_request:
+                    if has_kwargs:
+                        result = await handler(request, **params)
                     else:
-                        result = await route.handler(request)
-                elif route.has_kwargs:
-                    result = await route.handler(**params)
+                        result = await handler(request)
+                elif has_kwargs:
+                    result = await handler(**params)
                 else:
-                    result = await route.handler()
+                    result = await handler()
             else:
                 loop = asyncio.get_running_loop()
-                if route.takes_request:
-                    if route.has_kwargs:
+                if takes_request:
+                    if has_kwargs:
                         result = await loop.run_in_executor(
-                            None, lambda: route.handler(request, **params)
+                            None, lambda: handler(request, **params)
                         )
                     else:
-                        result = await loop.run_in_executor(None, route.handler, request)
-                elif route.has_kwargs:
+                        result = await loop.run_in_executor(None, handler, request)
+                elif has_kwargs:
                     result = await loop.run_in_executor(
-                        None, lambda: route.handler(**params)
+                        None, lambda: handler(**params)
                     )
                 else:
-                    result = await loop.run_in_executor(None, route.handler)
+                    result = await loop.run_in_executor(None, handler)
 
             return self._normalize_response(result)
         except HTTPException as exc:

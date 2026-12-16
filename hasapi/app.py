@@ -12,7 +12,7 @@ Native acceleration:
 from __future__ import annotations
 import asyncio
 import inspect
-from typing import List, Callable, Optional, Dict, Any, Sequence
+from typing import List, Callable, Optional, Dict, Any, Sequence, Union
 
 from .core.engine import ExecutionEngine
 from .core.router import CompiledRoute, CachedRouter
@@ -26,6 +26,14 @@ from .core.response import (
     FastStreamingResponse,
     FastSSEResponse,
 )
+from .laravel_routing import (
+    DomainGroup,
+    LaravelRouteRegistry,
+    RouteDecorator,
+    RouteHandle,
+    RouteMeta,
+)
+from .view import ViewEngine
 from .middleware.production import serve_static
 from .transport import create_engine, TransportConfig
 
@@ -46,42 +54,47 @@ class RouteGroup:
         self._app = app
         self._routes: List[tuple] = []
 
-    def route(self, path: str, methods: Optional[List[str]] = None) -> Callable:
+    def route(
+        self,
+        path: str,
+        methods: Optional[List[str]] = None,
+        name: Optional[str] = None,
+    ) -> Callable:
         methods = methods or ["GET"]
         full_path = _join_paths(self.prefix, path)
 
+        if self._app is not None:
+            return self._app.route(full_path, methods, name=name)
+
         def decorator(handler: Callable) -> Callable:
-            if self._app is not None:
-                self._app._engine.add_route(full_path, handler, methods)
-            else:
-                self._routes.append((full_path, handler, methods))
+            self._routes.append((full_path, handler, methods, name))
             return handler
 
         return decorator
 
-    def get(self, path: str) -> Callable:
-        return self.route(path, ["GET"])
+    def get(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["GET"], name=name)
 
-    def post(self, path: str) -> Callable:
-        return self.route(path, ["POST"])
+    def post(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["POST"], name=name)
 
-    def put(self, path: str) -> Callable:
-        return self.route(path, ["PUT"])
+    def put(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["PUT"], name=name)
 
-    def delete(self, path: str) -> Callable:
-        return self.route(path, ["DELETE"])
+    def delete(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["DELETE"], name=name)
 
-    def patch(self, path: str) -> Callable:
-        return self.route(path, ["PATCH"])
+    def patch(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["PATCH"], name=name)
 
-    def options(self, path: str) -> Callable:
-        return self.route(path, ["OPTIONS"])
+    def options(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["OPTIONS"], name=name)
 
-    def head(self, path: str) -> Callable:
-        return self.route(path, ["HEAD"])
+    def head(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["HEAD"], name=name)
 
-    def all(self, path: str) -> Callable:
-        return self.route(path, ["ALL"])
+    def all(self, path: str, name: Optional[str] = None) -> Callable:
+        return self.route(path, ["ALL"], name=name)
 
     def group(self, prefix: str) -> "RouteGroup":
         return RouteGroup(_join_paths(self.prefix, prefix), app=self._app)
@@ -104,6 +117,9 @@ class HasAPI:
         "debug",
         "docs_enabled",
         "_engine",
+        "_laravel_registry",
+        "_view_engine",
+        "_signing_secret",
         "_transport_config",
         "_transport_type",
         "_startup_handlers",
@@ -128,6 +144,11 @@ class HasAPI:
         self.docs_enabled = docs
 
         self._engine = ExecutionEngine(max_body_bytes=max_body_bytes)
+        self._laravel_registry = LaravelRouteRegistry(self._engine)
+        self._engine._laravel_registry = self._laravel_registry
+        self._engine._app = self
+        self._view_engine: Optional[ViewEngine] = None
+        self._signing_secret: Optional[Union[str, bytes]] = None
         self._transport_type = "granian"
         self._transport_config = TransportConfig(
             host=host,
@@ -165,44 +186,227 @@ class HasAPI:
 
     def include_router(self, router: RouteGroup, prefix: str = "") -> "HasAPI":
         """Mount a standalone RouteGroup onto this application."""
-        for path, handler, methods in router._routes:
+        for item in router._routes:
+            if len(item) == 4:
+                path, handler, methods, rname = item
+            else:
+                path, handler, methods = item
+                rname = None
             full_path = _join_paths(prefix, path) if prefix else path
-            self._engine.add_route(full_path, handler, methods)
+            self._laravel_registry.register(
+                RouteMeta(path=full_path, methods=list(methods), handler=handler, name=rname)
+            )
         return self
 
-    def route(self, path: str, methods: Optional[List[str]] = None) -> Callable:
+    def route(
+        self,
+        path: str,
+        methods: Optional[List[str]] = None,
+        name: Optional[str] = None,
+    ) -> RouteDecorator:
         if methods is None:
             methods = ["GET"]
+        return RouteDecorator(self._laravel_registry, path=path, methods=methods, name=name)
 
-        def decorator(handler: Callable) -> Callable:
-            self._engine.add_route(path, handler, methods)
-            return handler
+    def get(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["GET"], name=name)
 
-        return decorator
+    def post(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["POST"], name=name)
 
-    def get(self, path: str) -> Callable:
-        return self.route(path, ["GET"])
+    def put(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["PUT"], name=name)
 
-    def post(self, path: str) -> Callable:
-        return self.route(path, ["POST"])
+    def delete(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["DELETE"], name=name)
 
-    def put(self, path: str) -> Callable:
-        return self.route(path, ["PUT"])
+    def patch(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["PATCH"], name=name)
 
-    def delete(self, path: str) -> Callable:
-        return self.route(path, ["DELETE"])
+    def options(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["OPTIONS"], name=name)
 
-    def patch(self, path: str) -> Callable:
-        return self.route(path, ["PATCH"])
+    def head(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["HEAD"], name=name)
 
-    def options(self, path: str) -> Callable:
-        return self.route(path, ["OPTIONS"])
+    def all(self, path: str, name: Optional[str] = None) -> RouteDecorator:
+        return self.route(path, ["ALL"], name=name)
 
-    def head(self, path: str) -> Callable:
-        return self.route(path, ["HEAD"])
+    # ------------------------------------------------------------------
+    # Laravel-Style Web Routing & View Helpers
+    # ------------------------------------------------------------------
 
-    def all(self, path: str) -> Callable:
-        return self.route(path, ["ALL"])
+    def set_signing_secret(self, secret: Union[str, bytes]) -> "HasAPI":
+        self._signing_secret = secret
+        return self
+
+    def url(self, name: str, params: Optional[Dict[str, Any]] = None) -> str:
+        """Generate URL for a named route."""
+        return self._laravel_registry.url(name, params)
+
+    def signed_url(
+        self,
+        name: str,
+        params: Optional[Dict[str, Any]] = None,
+        expires_in: Optional[int] = 900,
+        secret: Optional[Union[str, bytes]] = None,
+    ) -> str:
+        """Generate an HMAC-SHA256 signed URL for a named route."""
+        sec = secret if secret is not None else self._signing_secret
+        return self._laravel_registry.signed_url(name, params, expires_in=expires_in, secret=sec)
+
+    def _register_resource(
+        self,
+        prefix: str,
+        controller: Any,
+        actions: Sequence[tuple],
+        name: Optional[str] = None,
+    ) -> "HasAPI":
+        ctrl = controller() if isinstance(controller, type) else controller
+        clean_prefix = "/" + prefix.strip("/") if prefix.strip("/") else ""
+        res_name = name or prefix.strip("/").replace("/", ".") or "resource"
+        for action, methods, suffix in actions:
+            handler = getattr(ctrl, action, None)
+            if callable(handler):
+                full_path = f"{clean_prefix}{suffix}" or "/"
+                self._laravel_registry.register(
+                    RouteMeta(
+                        path=full_path,
+                        methods=list(methods),
+                        handler=handler,
+                        name=f"{res_name}.{action}",
+                    )
+                )
+        return self
+
+    def resource(
+        self,
+        prefix: str,
+        controller: Any,
+        name: Optional[str] = None,
+    ) -> "HasAPI":
+        """Register 7 Laravel-style resource routes (index, create, store, show, edit, update, destroy)."""
+        actions = (
+            ("index", ["GET"], ""),
+            ("create", ["GET"], "/create"),
+            ("store", ["POST"], ""),
+            ("show", ["GET"], "/{id}"),
+            ("edit", ["GET"], "/{id}/edit"),
+            ("update", ["PUT", "PATCH"], "/{id}"),
+            ("destroy", ["DELETE"], "/{id}"),
+        )
+        return self._register_resource(prefix, controller, actions, name=name)
+
+    def api_resource(
+        self,
+        prefix: str,
+        controller: Any,
+        name: Optional[str] = None,
+    ) -> "HasAPI":
+        """Register 5 Laravel-style API resource routes (index, store, show, update, destroy)."""
+        actions = (
+            ("index", ["GET"], ""),
+            ("store", ["POST"], ""),
+            ("show", ["GET"], "/{id}"),
+            ("update", ["PUT", "PATCH"], "/{id}"),
+            ("destroy", ["DELETE"], "/{id}"),
+        )
+        return self._register_resource(prefix, controller, actions, name=name)
+
+    def domain(self, host_pattern: str) -> DomainGroup:
+        """Create a domain/subdomain-scoped route group."""
+        return DomainGroup(self, host_pattern)
+
+    def redirect(
+        self,
+        from_path: str,
+        to_path: str,
+        status: int = 302,
+        name: Optional[str] = None,
+        domain: Optional[str] = None,
+    ) -> RouteHandle:
+        """Register a redirect route."""
+        async def _redirect_handler(request: FastRequest) -> FastRedirectResponse:
+            return FastRedirectResponse(to_path, status=status)
+
+        meta = self._laravel_registry.register(
+            RouteMeta(
+                path=from_path,
+                methods=["GET"],
+                handler=_redirect_handler,
+                name=name,
+                domain=domain,
+            )
+        )
+        return RouteHandle(self._laravel_registry, meta)
+
+    def view(
+        self,
+        path: str,
+        template: str,
+        data: Optional[Dict[str, Any]] = None,
+        name: Optional[str] = None,
+        domain: Optional[str] = None,
+    ) -> RouteHandle:
+        """Register a GET route that directly renders a template."""
+        base_data = dict(data) if data else {}
+
+        async def _view_handler(request: FastRequest) -> FastHTMLResponse:
+            ctx = {**request.path_params, **base_data}
+            return self.render(template, ctx)
+
+        meta = self._laravel_registry.register(
+            RouteMeta(
+                path=path,
+                methods=["GET"],
+                handler=_view_handler,
+                name=name,
+                domain=domain,
+            )
+        )
+        return RouteHandle(self._laravel_registry, meta)
+
+    def routes(self) -> List[Dict[str, Any]]:
+        """Inspect all registered routes as `[{method, path, name, domain, constraints}]`."""
+        return self._laravel_registry.routes()
+
+    def set_view_engine(self, engine: ViewEngine) -> "HasAPI":
+        """Configure the application's ViewEngine (e.g. KilatView)."""
+        self._view_engine = engine
+        return self
+
+    def render(
+        self,
+        name: str,
+        data: Optional[Dict[str, Any]] = None,
+        status: int = 200,
+    ) -> FastHTMLResponse:
+        """Render a template using the configured ViewEngine and return FastHTMLResponse."""
+        if self._view_engine is None:
+            raise RuntimeError("No view engine configured. Call app.set_view_engine(...) first.")
+        ctx = dict(data) if data else {}
+        if "route" not in ctx:
+            def _route_helper(route_name: str, params: Optional[Dict[str, Any]] = None, **kwargs: Any) -> str:
+                merged = dict(params) if isinstance(params, dict) else {}
+                if kwargs:
+                    merged.update(kwargs)
+                return self.url(route_name, merged or None)
+            ctx["route"] = _route_helper
+        if "signed_route" not in ctx:
+            def _signed_route_helper(
+                route_name: str,
+                params: Optional[Dict[str, Any]] = None,
+                expires_in: Optional[int] = 900,
+                secret: Optional[Union[str, bytes]] = None,
+                **kwargs: Any,
+            ) -> str:
+                merged = dict(params) if isinstance(params, dict) else {}
+                if kwargs:
+                    merged.update(kwargs)
+                return self.signed_url(route_name, merged or None, expires_in=expires_in, secret=secret)
+            ctx["signed_route"] = _signed_route_helper
+        html_out = self._view_engine.render(name, ctx)
+        return FastHTMLResponse(html_out, status=status)
 
     def on_error(self, handler: Callable) -> Callable:
         self._engine.set_error_handler(handler)
