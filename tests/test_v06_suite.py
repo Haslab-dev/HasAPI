@@ -1,6 +1,6 @@
 """
 Comprehensive test suite for KilatPy v0.6.0:
-- Laravel-style Web Routing (named routes, fluent constraints, optional params,
+- Web Routing (named routes, fluent constraints, optional params,
   signed URLs, resource/api_resource, domain routing, method_override,
   redirect, view, route inspection, bind_model)
 - KilatView Templating Engine (lexer/parser/AST, XSS escaping, dot-path, ?? fallback,
@@ -36,7 +36,7 @@ from hasapi import (
 
 
 # ---------------------------------------------------------------------------
-# Part 1: Laravel-Style Web Routing
+# Part 1: Web Routing
 # ---------------------------------------------------------------------------
 
 

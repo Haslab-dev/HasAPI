@@ -58,7 +58,7 @@ from .jobs import (
 )
 from .mcp import McpServer
 from .db import Dialect, ExecResult, QueryBuilder, KilatDB, Migrator, SqliteStore, bind_model
-from .laravel_routing import (
+from .web_routing import (
     DomainGroup,
     RouteDecorator,
     RouteHandle,

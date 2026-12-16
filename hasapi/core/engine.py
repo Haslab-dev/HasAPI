@@ -33,7 +33,7 @@ class ExecutionEngine:
         "_error_handler",
         "_not_found_handler",
         "max_body_bytes",
-        "_laravel_registry",
+        "_web_registry",
         "_app",
     )
 
@@ -45,7 +45,7 @@ class ExecutionEngine:
         self._error_handler: Optional[Callable] = None
         self._not_found_handler: Optional[Callable] = None
         self.max_body_bytes = max_body_bytes
-        self._laravel_registry: Any = None
+        self._web_registry: Any = None
         self._app: Any = None
 
     def add_route(
@@ -89,8 +89,8 @@ class ExecutionEngine:
     def compile(self) -> None:
         if self._compiled:
             return
-        if self._laravel_registry is not None:
-            self._laravel_registry.compile()
+        if self._web_registry is not None:
+            self._web_registry.compile()
         self.router.compile()
         self._build_pipeline()
         self._compiled = True
@@ -128,8 +128,8 @@ class ExecutionEngine:
 
     async def _dispatch_route(self, request: FastRequest) -> Any:
         # Check domain-scoped routes first if any exist
-        if self._laravel_registry is not None and self._laravel_registry.has_domain_routes:
-            matched_domain = self._laravel_registry.match_domain(request)
+        if self._web_registry is not None and self._web_registry.has_domain_routes:
+            matched_domain = self._web_registry.match_domain(request)
             if matched_domain is not None:
                 meta, entry, path_params, domain_params = matched_domain
                 request.domain_params = domain_params
@@ -148,7 +148,7 @@ class ExecutionEngine:
         if route is None:
             return await self._handle_not_found(request)
 
-        if self._laravel_registry is not None and not self._laravel_registry.check_constraints(route, params):
+        if self._web_registry is not None and not self._web_registry.check_constraints(route, params):
             return await self._handle_not_found(request)
 
         request.path_params = params

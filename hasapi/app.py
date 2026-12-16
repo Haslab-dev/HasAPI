@@ -26,9 +26,9 @@ from .core.response import (
     FastStreamingResponse,
     FastSSEResponse,
 )
-from .laravel_routing import (
+from .web_routing import (
     DomainGroup,
-    LaravelRouteRegistry,
+    WebRouteRegistry,
     RouteDecorator,
     RouteHandle,
     RouteMeta,
@@ -117,7 +117,7 @@ class HasAPI:
         "debug",
         "docs_enabled",
         "_engine",
-        "_laravel_registry",
+        "_web_registry",
         "_view_engine",
         "_signing_secret",
         "_transport_config",
@@ -144,8 +144,8 @@ class HasAPI:
         self.docs_enabled = docs
 
         self._engine = ExecutionEngine(max_body_bytes=max_body_bytes)
-        self._laravel_registry = LaravelRouteRegistry(self._engine)
-        self._engine._laravel_registry = self._laravel_registry
+        self._web_registry = WebRouteRegistry(self._engine)
+        self._engine._web_registry = self._web_registry
         self._engine._app = self
         self._view_engine: Optional[ViewEngine] = None
         self._signing_secret: Optional[Union[str, bytes]] = None
@@ -193,7 +193,7 @@ class HasAPI:
                 path, handler, methods = item
                 rname = None
             full_path = _join_paths(prefix, path) if prefix else path
-            self._laravel_registry.register(
+            self._web_registry.register(
                 RouteMeta(path=full_path, methods=list(methods), handler=handler, name=rname)
             )
         return self
@@ -206,7 +206,7 @@ class HasAPI:
     ) -> RouteDecorator:
         if methods is None:
             methods = ["GET"]
-        return RouteDecorator(self._laravel_registry, path=path, methods=methods, name=name)
+        return RouteDecorator(self._web_registry, path=path, methods=methods, name=name)
 
     def get(self, path: str, name: Optional[str] = None) -> RouteDecorator:
         return self.route(path, ["GET"], name=name)
@@ -233,7 +233,7 @@ class HasAPI:
         return self.route(path, ["ALL"], name=name)
 
     # ------------------------------------------------------------------
-    # Laravel-Style Web Routing & View Helpers
+    # Web Routing & View Helpers
     # ------------------------------------------------------------------
 
     def set_signing_secret(self, secret: Union[str, bytes]) -> "HasAPI":
@@ -242,7 +242,7 @@ class HasAPI:
 
     def url(self, name: str, params: Optional[Dict[str, Any]] = None) -> str:
         """Generate URL for a named route."""
-        return self._laravel_registry.url(name, params)
+        return self._web_registry.url(name, params)
 
     def signed_url(
         self,
@@ -253,7 +253,7 @@ class HasAPI:
     ) -> str:
         """Generate an HMAC-SHA256 signed URL for a named route."""
         sec = secret if secret is not None else self._signing_secret
-        return self._laravel_registry.signed_url(name, params, expires_in=expires_in, secret=sec)
+        return self._web_registry.signed_url(name, params, expires_in=expires_in, secret=sec)
 
     def _register_resource(
         self,
@@ -269,7 +269,7 @@ class HasAPI:
             handler = getattr(ctrl, action, None)
             if callable(handler):
                 full_path = f"{clean_prefix}{suffix}" or "/"
-                self._laravel_registry.register(
+                self._web_registry.register(
                     RouteMeta(
                         path=full_path,
                         methods=list(methods),
@@ -285,7 +285,7 @@ class HasAPI:
         controller: Any,
         name: Optional[str] = None,
     ) -> "HasAPI":
-        """Register 7 Laravel-style resource routes (index, create, store, show, edit, update, destroy)."""
+        """Register 7 resource routes (index, create, store, show, edit, update, destroy)."""
         actions = (
             ("index", ["GET"], ""),
             ("create", ["GET"], "/create"),
@@ -303,7 +303,7 @@ class HasAPI:
         controller: Any,
         name: Optional[str] = None,
     ) -> "HasAPI":
-        """Register 5 Laravel-style API resource routes (index, store, show, update, destroy)."""
+        """Register 5 API resource routes (index, store, show, update, destroy)."""
         actions = (
             ("index", ["GET"], ""),
             ("store", ["POST"], ""),
@@ -329,7 +329,7 @@ class HasAPI:
         async def _redirect_handler(request: FastRequest) -> FastRedirectResponse:
             return FastRedirectResponse(to_path, status=status)
 
-        meta = self._laravel_registry.register(
+        meta = self._web_registry.register(
             RouteMeta(
                 path=from_path,
                 methods=["GET"],
@@ -338,7 +338,7 @@ class HasAPI:
                 domain=domain,
             )
         )
-        return RouteHandle(self._laravel_registry, meta)
+        return RouteHandle(self._web_registry, meta)
 
     def view(
         self,
@@ -355,7 +355,7 @@ class HasAPI:
             ctx = {**request.path_params, **base_data}
             return self.render(template, ctx)
 
-        meta = self._laravel_registry.register(
+        meta = self._web_registry.register(
             RouteMeta(
                 path=path,
                 methods=["GET"],
@@ -364,11 +364,11 @@ class HasAPI:
                 domain=domain,
             )
         )
-        return RouteHandle(self._laravel_registry, meta)
+        return RouteHandle(self._web_registry, meta)
 
     def routes(self) -> List[Dict[str, Any]]:
         """Inspect all registered routes as `[{method, path, name, domain, constraints}]`."""
-        return self._laravel_registry.routes()
+        return self._web_registry.routes()
 
     def set_view_engine(self, engine: ViewEngine) -> "HasAPI":
         """Configure the application's ViewEngine (e.g. KilatView)."""

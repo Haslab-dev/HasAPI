@@ -1,5 +1,5 @@
 """
-KilatPy Laravel-Style Web Routing
+KilatPy Web Routing
 
 Provides:
 - Fluent route registration (`@app.get(...).name(...).where_number(...)`)
@@ -211,7 +211,7 @@ class RouteDecorator:
 
     def __init__(
         self,
-        registry: "LaravelRouteRegistry",
+        registry: "WebRouteRegistry",
         path: str,
         methods: List[str],
         name: Optional[str] = None,
@@ -277,7 +277,7 @@ class RouteDecorator:
 class RouteHandle:
     """Fluent handle for already-registered routes (e.g. `app.view`, `app.redirect`)."""
 
-    def __init__(self, registry: "LaravelRouteRegistry", meta: RouteMeta) -> None:
+    def __init__(self, registry: "WebRouteRegistry", meta: RouteMeta) -> None:
         self._registry = registry
         self._meta = meta
 
@@ -333,7 +333,7 @@ class DomainGroup:
         name: Optional[str] = None,
     ) -> RouteDecorator:
         return RouteDecorator(
-            self._app._laravel_registry,
+            self._app._web_registry,
             path=path,
             methods=methods or ["GET"],
             name=name,
@@ -383,9 +383,9 @@ class DomainGroup:
         return self._app.view(path, template, data=data, name=name, domain=self._host_pattern)
 
 
-class LaravelRouteRegistry:
+class WebRouteRegistry:
     """
-    Central registry for Laravel-style route metadata, named URLs,
+    Central registry for web route metadata, named URLs,
     parameter constraints, optional params, and domain routing.
     """
 

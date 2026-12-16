@@ -172,9 +172,9 @@ hub = RoomHub()
 storage = LocalStorage("./uploads")
 ```
 
-## ⚡ v0.6.0 Laravel-Style Routing & KilatView
+## ⚡ v0.6.0 Web Routing & KilatView
 
-- **🧭 Laravel-Style Routing** — Named routes (`name=...`, `app.url()`), HMAC-SHA256 `app.signed_url()` + `signed()` middleware, fluent regex constraints (`.where_number()`), optional params (`/{id?}`), `app.resource()` / `app.api_resource()`, `app.domain()` subdomain groups, `method_override()`, and `bind_model()` route-model binding.
+- **🧭 Web Routing** — Named routes (`name=...`, `app.url()`), HMAC-SHA256 `app.signed_url()` + `signed()` middleware, fluent regex constraints (`.where_number()`), optional params (`/{id?}`), `app.resource()` / `app.api_resource()`, `app.domain()` subdomain groups, `method_override()`, and `bind_model()` route-model binding.
 - **🎨 `hasapi.view` (`KilatView`)** — Zero-dependency Blade-style templating engine with AST caching, auto-XSS escaping, layouts (`@extends`/`@section`), and `app.render()` / `request.render()`.
 
 ```python

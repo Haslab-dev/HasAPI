@@ -3,7 +3,7 @@
 ## [0.6.0] - 2026-12-16
 
 ### Added
-- **Laravel-Style Web Routing (`hasapi.laravel_routing`, `bind_model` in `hasapi.db`)**:
+- **Web Routing (`hasapi.web_routing`, `bind_model` in `hasapi.db`)**:
   - Named routes (`name="..."` / `.name()`), `.where_number()`, `.where_alpha()`, `.where_uuid()`, `.where_in()`, `.where()`, `app.url()`, `app.signed_url()`, `signed()` middleware (`403` RFC 7807).
   - Boot-time optional params (`{id?}` / `:id?`), `app.resource()` (7 routes) / `app.api_resource()` (5 routes), `app.domain()`, `method_override()`, `app.redirect()`, `app.view()`, `app.routes()`, and `bind_model()`.
 - **`KilatView` Templating Engine (`hasapi.view`)**:

@@ -730,7 +730,7 @@ def bind_model(
     model_cls: Optional[Type[T]] = None,
 ) -> Callable:
     """
-    Laravel-style route model binding middleware.
+    Route model binding middleware.
     Resolves `param_name` from `request.path_params` (or router match) against `table.column`,
     attaching the record to `request.state[param_name]`, or returning 404 FastProblemResponse if not found.
     """
