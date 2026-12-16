@@ -554,5 +554,8 @@ __all__ = [
     "format_coap_code",
     "encode_coap",
     "decode_coap",
+    "decode_coap_packet",
     "build_coap_request",
 ]
+
+decode_coap_packet = decode_coap

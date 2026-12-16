@@ -100,7 +100,12 @@ def _read_arg(data: bytes, offset: int, ai: int) -> Tuple[int, int]:
     raise CborError(f"Invalid CBOR additional info: {ai}")
 
 
-def _decode_at(data: bytes, offset: int) -> Tuple[Any, int]:
+_MAX_CBOR_DEPTH = 64
+
+
+def _decode_at(data: bytes, offset: int, depth: int = 0) -> Tuple[Any, int]:
+    if depth > _MAX_CBOR_DEPTH:
+        raise CborError(f"CBOR nesting depth exceeds limit ({_MAX_CBOR_DEPTH})")
     if offset >= len(data):
         raise CborError("Unexpected end of CBOR data")
 
@@ -149,21 +154,26 @@ def _decode_at(data: bytes, offset: int) -> Tuple[Any, int]:
         end = offset + length
         if end > len(data):
             raise CborError("Truncated CBOR text string")
-        return data[offset:end].decode("utf-8"), end
+        try:
+            return data[offset:end].decode("utf-8"), end
+        except UnicodeDecodeError as exc:
+            raise CborError(f"Invalid UTF-8 in CBOR text string: {exc}") from exc
 
     if major == 4:  # array
         if ai == 31:
             items = []
             while True:
-                item, offset = _decode_at(data, offset)
+                item, offset = _decode_at(data, offset, depth + 1)
                 if item is _BREAK:
                     break
                 items.append(item)
             return items, offset
         length, offset = _read_arg(data, offset, ai)
+        if length > len(data) - offset:
+            raise CborError("Truncated CBOR array")
         items = []
         for _ in range(length):
-            item, offset = _decode_at(data, offset)
+            item, offset = _decode_at(data, offset, depth + 1)
             items.append(item)
         return items, offset
 
@@ -171,25 +181,33 @@ def _decode_at(data: bytes, offset: int) -> Tuple[Any, int]:
         if ai == 31:
             mapping = {}
             while True:
-                key, offset = _decode_at(data, offset)
+                key, offset = _decode_at(data, offset, depth + 1)
                 if key is _BREAK:
                     break
-                val, offset = _decode_at(data, offset)
+                val, offset = _decode_at(data, offset, depth + 1)
                 if val is _BREAK:
                     raise CborError("Unexpected break in CBOR map value")
-                mapping[key] = val
+                try:
+                    mapping[key] = val
+                except TypeError as exc:
+                    raise CborError(f"Unhashable CBOR map key: {type(key).__name__}") from exc
             return mapping, offset
         length, offset = _read_arg(data, offset, ai)
+        if length * 2 > len(data) - offset:
+            raise CborError("Truncated CBOR map")
         mapping = {}
         for _ in range(length):
-            key, offset = _decode_at(data, offset)
-            val, offset = _decode_at(data, offset)
-            mapping[key] = val
+            key, offset = _decode_at(data, offset, depth + 1)
+            val, offset = _decode_at(data, offset, depth + 1)
+            try:
+                mapping[key] = val
+            except TypeError as exc:
+                raise CborError(f"Unhashable CBOR map key: {type(key).__name__}") from exc
         return mapping, offset
 
     if major == 6:  # semantic tag (unwrap tagged value)
         _, offset = _read_arg(data, offset, ai)
-        return _decode_at(data, offset)
+        return _decode_at(data, offset, depth + 1)
 
     if major == 7:  # floats & simple values
         if ai == 20:

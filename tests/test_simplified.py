@@ -15,8 +15,10 @@ def test_template_engine():
     
     # Test HTML builder
     div = html.div(
-        html.h1("Hello World", class_="title"),
-        html.p("This is a test paragraph"),
+        [
+            html.h1("Hello World", class_="title"),
+            html.p("This is a test paragraph"),
+        ],
         class_="container"
     )
     

@@ -34,6 +34,7 @@ from .coap import (
     build_coap_request,
     coap_code,
     decode_coap,
+    decode_coap_packet,
     encode_coap,
     format_coap_code,
 )
@@ -176,6 +177,7 @@ __all__ = [
     "format_coap_code",
     "encode_coap",
     "decode_coap",
+    "decode_coap_packet",
     "build_coap_request",
     # Gateway
     "ShadowStore",

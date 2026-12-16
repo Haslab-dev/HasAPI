@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.4.0-red.svg)](https://github.com/Haslab-dev/KilatPy/releases)
+[![Version](https://img.shields.io/badge/Version-0.5.0-red.svg)](https://github.com/Haslab-dev/KilatPy/releases)
 [![Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-black.svg)](https://haslab-dev.github.io/KilatPy/)
 
 **KilatPy** (`hasapi`) is a native-accelerated Python web, AI, and IoT edge framework powered by **Granian RSGI** (Rust Hyper + Tokio), `orjson`, and **Pydantic v2** — delivering 70K+ req/s with built-in production resilience, LLM/RAG primitives, and an opt-in pure-stdlib IoT protocol suite.
@@ -152,6 +152,24 @@ async def ping(node: str) -> dict:
 
 mcp.mount(app, path="/mcp")
 rpc.mount(app, path="/rpc")
+```
+
+## ⚡ v0.5.0 Full-Stack Suite (KilatDB, OAuth2/RBAC, Storage, Rooms)
+
+- **🗃️ `hasapi.db`** — Async-friendly `sqlite3` `KilatDB` with `QueryBuilder`, `Migrator`, `SqliteStore`, and Pydantic model row mapping (`fetch_all(..., model=...)`).
+- **🔑 `hasapi.auth_suite`** — `OAuth2Client`, `generate_pkce()`, `JWKSVerifier`, `require_role()` / `require_permission()` RBAC guards, and `RefreshTokenManager` with reuse detection.
+- **📦 `hasapi.storage`** — Unified `ObjectStorage` abstraction with `LocalStorage` and pure-stdlib AWS SigV4 `S3Storage`.
+- **💬 `hasapi.rooms`** — `RoomHub` for WebSocket room join/leave, broadcasting, presence tracking, and direct messaging.
+
+```python
+from hasapi.db import KilatDB, QueryBuilder, Migrator, SqliteStore
+from hasapi.auth_suite import OAuth2Client, generate_pkce, JWKSVerifier, require_role, RefreshTokenManager
+from hasapi.storage import LocalStorage, S3Storage
+from hasapi.rooms import RoomHub
+
+db = KilatDB("sqlite:///app.db")
+hub = RoomHub()
+storage = LocalStorage("./uploads")
 ```
 
 ## 📄 License

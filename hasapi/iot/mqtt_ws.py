@@ -78,12 +78,17 @@ def encode_ws_frame(
     return bytes(header) + payload
 
 
-async def read_ws_frame(reader: asyncio.StreamReader) -> Tuple[int, bytes, bool]:
+async def read_ws_frame(
+    reader: asyncio.StreamReader,
+    max_size: int = 16 * 1024 * 1024,
+) -> Tuple[int, bytes, bool]:
     """Read and decode a single RFC 6455 WebSocket frame from `reader`."""
     hdr = await reader.readexactly(2)
     b1, b2 = hdr[0], hdr[1]
     fin = bool(b1 & 0x80)
     opcode = b1 & 0x0F
+    if opcode in (0x3, 0x4, 0x5, 0x6, 0x7, 0xB, 0xC, 0xD, 0xE, 0xF):
+        raise ValueError(f"Reserved WebSocket opcode: 0x{opcode:x}")
     masked = bool(b2 & 0x80)
     length = b2 & 0x7F
 
@@ -91,6 +96,9 @@ async def read_ws_frame(reader: asyncio.StreamReader) -> Tuple[int, bytes, bool]
         length = struct.unpack("!H", await reader.readexactly(2))[0]
     elif length == 127:
         length = struct.unpack("!Q", await reader.readexactly(8))[0]
+
+    if length > max_size:
+        raise ValueError(f"WebSocket frame length {length} exceeds max_size {max_size}")
 
     mask_key = await reader.readexactly(4) if masked else None
     payload = await reader.readexactly(length) if length > 0 else b""

@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatPy</span>
-        <span class="brand-ver">v0.4.0</span>
+        <span class="brand-ver">v0.5.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -187,6 +187,7 @@ curl &quot;http://127.0.0.1:8000/users/42?name=kilat&quot;</pre>
             <a href="#doc-middleware">Built-in Middlewares</a>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
+            <a href="#doc-fullstack">KilatDB, Auth, Storage &amp; Rooms</a>
             <a href="#doc-parity">Kilat Space Parity Matrix</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
@@ -363,6 +364,44 @@ rpc.mount(app, path=&quot;/rpc&quot;)
 
 # client = CborRpcClient(&quot;http://127.0.0.1:8000/rpc&quot;)
 # res = await client.call(&quot;device.ping&quot;, {&quot;node&quot;: &quot;gw-1&quot;})</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-fullstack">
+              <h3>KilatDB, Auth, Storage &amp; Rooms (v0.5.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Full-stack stdlib modules: <code>hasapi.db</code> (<code>sqlite3</code> <code>KilatDB</code>, <code>QueryBuilder</code>, <code>Migrator</code>, <code>SqliteStore</code>, Pydantic row mapping), <code>hasapi.auth_suite</code> (<code>OAuth2Client</code>, <code>generate_pkce</code>, <code>JWKSVerifier</code>, <code>require_role</code>/<code>require_permission</code>, <code>RefreshTokenManager</code>), <code>hasapi.storage</code> (<code>LocalStorage</code>, <code>S3Storage</code> SigV4), and <code>hasapi.rooms</code> (<code>RoomHub</code>).</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>app/fullstack.py</span>
+    <button class="copy-btn" data-copy="doc-fullstack-code">COPY</button>
+  </div>
+  <pre id="doc-fullstack-code">from pydantic import BaseModel
+from kilatpy import KilatPy
+from hasapi.db import KilatDB, QueryBuilder, Migrator, SqliteStore
+from hasapi.auth_suite import (
+    OAuth2Client, generate_pkce, JWKSVerifier,
+    require_role, require_permission, RefreshTokenManager,
+)
+from hasapi.storage import LocalStorage, S3Storage
+from hasapi.rooms import RoomHub
+
+app = KilatPy(title=&quot;KilatPy v0.5.0&quot;)
+db = KilatDB(&quot;sqlite:///app.db&quot;)
+migrator = Migrator(db, migrations_dir=&quot;./migrations&quot;)
+store = SqliteStore(db)
+storage = LocalStorage(&quot;./uploads&quot;)  # or S3Storage(bucket=..., region=..., ...)
+hub = RoomHub()
+tokens = RefreshTokenManager(store)
+verifier = JWKSVerifier(&quot;https://auth.example.com/.well-known/jwks.json&quot;)
+
+class User(BaseModel):
+    id: int
+    email: str
+
+@app.get(&quot;/admin/users&quot;, middlewares=[require_role(&quot;admin&quot;)])
+async def list_users():
+    sql, params = QueryBuilder(&quot;users&quot;).select(&quot;id&quot;, &quot;email&quot;).limit(50).build()
+    return await db.fetch_all(sql, params, model=User)</pre>
 </div>
             </div>
 
@@ -603,7 +642,7 @@ register_ota_routes(app, prefix=&quot;/ota&quot;, firmware_dir=&quot;./firmware&
 from hasapi.mcp import McpServer
 
 app = KilatPy(title=&quot;KilatPy MCP Agent&quot;)
-mcp = McpServer(name=&quot;kilatpy-tools&quot;, version=&quot;0.4.0&quot;)
+mcp = McpServer(name=&quot;kilatpy-tools&quot;, version=&quot;0.5.0&quot;)
 
 @mcp.tool(description=&quot;Query device telemetry status&quot;)
 async def get_device_status(device_id: str) -&gt; dict:

@@ -100,6 +100,7 @@ class HasAPI:
     __slots__ = (
         "title",
         "version",
+        "description",
         "debug",
         "docs_enabled",
         "_engine",
@@ -113,6 +114,7 @@ class HasAPI:
         self,
         title: str = "KilatPy",
         version: str = "0.1.0",
+        description: Optional[str] = None,
         debug: bool = False,
         docs: bool = True,
         host: str = "127.0.0.1",
@@ -121,6 +123,7 @@ class HasAPI:
     ):
         self.title = title
         self.version = version
+        self.description = description
         self.debug = debug
         self.docs_enabled = docs
 
@@ -268,25 +271,48 @@ class HasAPI:
             return FastHTMLResponse(html)
 
     def _generate_openapi(self) -> Dict[str, Any]:
+        def _request_body_schema(raw: Dict[str, Any]) -> Dict[str, Any]:
+            # api_doc stores a raw schema; @request_body wraps it as {description, schema}
+            if isinstance(raw, dict) and "schema" in raw and "description" in raw:
+                return raw["schema"]
+            if isinstance(raw, dict) and "schema" in raw:
+                return raw["schema"]
+            return raw
+
         paths: Dict[str, Any] = {}
         for route in self._engine.get_routes():
             if route.path.startswith("/openapi") or route.path.startswith("/docs"):
                 continue
 
+            meta: Dict[str, Any] = getattr(route.handler, "_openapi", None) or {}
             path_item: Dict[str, Any] = {}
             for method in sorted(route.methods):
                 method_lower = method.lower()
-                path_item[method_lower] = {
-                    "summary": route.handler.__name__,
-                    "responses": {
+                op: Dict[str, Any] = {
+                    "summary": meta.get("summary") or route.handler.__name__,
+                    "responses": meta.get("responses") or {
                         "200": {
                             "description": "Successful response",
                             "content": {"application/json": {"schema": {"type": "object"}}},
                         }
                     },
                 }
+                if meta.get("description"):
+                    op["description"] = meta["description"]
+                if meta.get("tags"):
+                    op["tags"] = meta["tags"]
+                if meta.get("security") is not None:
+                    op["security"] = meta["security"]
+                if meta.get("request_body") is not None:
+                    op["requestBody"] = {
+                        "content": {
+                            "application/json": {
+                                "schema": _request_body_schema(meta["request_body"])
+                            }
+                        }
+                    }
                 if route.param_names:
-                    path_item[method_lower]["parameters"] = [
+                    op["parameters"] = [
                         {
                             "name": param,
                             "in": "path",
@@ -295,13 +321,17 @@ class HasAPI:
                         }
                         for param in route.param_names
                     ]
+                path_item[method_lower] = op
             paths[route.path] = path_item
 
-        return {
+        spec: Dict[str, Any] = {
             "openapi": "3.0.0",
             "info": {"title": self.title, "version": self.version},
             "paths": paths,
         }
+        if getattr(self, "description", None):
+            spec["info"]["description"] = self.description
+        return spec
 
     def run(
         self,

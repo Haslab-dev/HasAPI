@@ -45,14 +45,14 @@ class TestHasAPI:
         assert send.call_count == 2  # response.start + response.body
         
         # Check response start
-        start_call = send.call_args_list[0][0]
+        start_call = send.call_args_list[0].args[0]
         assert start_call["type"] == "http.response.start"
         assert start_call["status"] == 200
         
         # Check response body
-        body_call = send.call_args_list[1][0]
+        body_call = send.call_args_list[1].args[0]
         assert body_call["type"] == "http.response.body"
-        assert b'"message": "Hello World"' in body_call["body"]
+        assert b'"message":"Hello World"' in body_call["body"]
     
     async def test_path_params(self):
         """Test route with path parameters"""
@@ -80,8 +80,8 @@ class TestHasAPI:
         await self.app(scope, receive, send)
         
         # Check response contains user_id
-        body_call = send.call_args_list[1][0]
-        assert b'"user_id": "123"' in body_call["body"]
+        body_call = send.call_args_list[1].args[0]
+        assert b'"user_id":"123"' in body_call["body"]
     
     async def test_not_found(self):
         """Test 404 response"""
@@ -105,7 +105,7 @@ class TestHasAPI:
         await self.app(scope, receive, send)
         
         # Check 404 response
-        start_call = send.call_args_list[0][0]
+        start_call = send.call_args_list[0].args[0]
         assert start_call["status"] == 404
     
     async def test_exception_handling(self):
@@ -134,20 +134,23 @@ class TestHasAPI:
         await self.app(scope, receive, send)
         
         # Check error response
-        start_call = send.call_args_list[0][0]
+        start_call = send.call_args_list[0].args[0]
         assert start_call["status"] == 500
         
-        body_call = send.call_args_list[1][0]
-        assert b'"detail": "Test error"' in body_call["body"]
+        body_call = send.call_args_list[1].args[0]
+        assert b'"detail":"Test error"' in body_call["body"]
     
     def test_route_methods(self):
         """Test different HTTP methods"""
         methods = ["get", "post", "put", "delete", "patch", "options", "head"]
         
         for method in methods:
-            # Add route
+            # Add route with a handler (the decorator registers the wrapped handler)
+            async def handler():
+                return JSONResponse({"method": method})
+
             route_decorator = getattr(self.app, method)
-            route_decorator(f"/{method}")
+            route_decorator(f"/{method}")(handler)
             
             # Check route was added
             routes = self.app.router.get_routes_by_method(method.upper())

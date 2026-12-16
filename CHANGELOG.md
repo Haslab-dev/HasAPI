@@ -1,5 +1,14 @@
 # Changelog — KilatPy
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- **`KilatDB` (`hasapi.db`)**: Async stdlib `sqlite3` `KilatDB` + multi-dialect `QueryBuilder` (`sqlite`, `postgres`, `mysql`, cursor pagination, soft delete, Pydantic v2 mapping), `tx()` auto-rollback + savepoints, shared `Migrator` (`_kilat_migrations`), persistent `SqliteStore`, and slow-query hook.
+- **Auth & Identity (`hasapi.auth_suite`)**: `OAuth2Client` + `generate_pkce()`, `JWKSVerifier` (cached via `Store`), RBAC (`require_role`, `require_permission`), and `RefreshTokenManager` with reuse detection.
+- **Unified Object Storage (`hasapi.storage`)**: `ObjectStorage` (`LocalStorage` + `S3Storage` with pure-stdlib AWS SigV4 signing & presigned URLs).
+- **WebSocket Rooms (`hasapi.rooms`)**: `RoomHub` (`join`, `leave`, `broadcast`, `presence`).
+- **Security Hardening**: Hardened CBOR recursion depth & WebSocket frame size guards + adversarial malformed-packet tests.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kilatpy"
-version = "0.4.0"
+version = "0.5.0"
 description = "KilatPy - High-performance, native-accelerated Python Web API + AI-Native framework (Granian RSGI + orjson + Pydantic v2)"
 requires-python = ">=3.10"
 license = "MIT"

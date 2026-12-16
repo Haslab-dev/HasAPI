@@ -57,6 +57,23 @@ from .jobs import (
     deliver_webhook,
 )
 from .mcp import McpServer
+from .db import Dialect, ExecResult, QueryBuilder, KilatDB, Migrator, SqliteStore
+from .auth_suite import (
+    AuthError,
+    TokenVerificationError,
+    RefreshTokenError,
+    TokenReuseError,
+    PKCEPair,
+    generate_pkce,
+    OAuth2Client,
+    JWKSVerifier,
+    require_role,
+    require_permission,
+    RotatedToken,
+    RefreshTokenManager,
+)
+from .storage import ObjectMeta, ObjectStorage, LocalStorage, S3Storage
+from .rooms import RoomMember, RoomHub
 
 # Backwards-compatible aliases
 JSONResponse = FastJSONResponse
@@ -123,4 +140,28 @@ __all__ = [
     "webhook_verifier",
     "deliver_webhook",
     "McpServer",
+    "Dialect",
+    "ExecResult",
+    "QueryBuilder",
+    "KilatDB",
+    "Migrator",
+    "SqliteStore",
+    "AuthError",
+    "TokenVerificationError",
+    "RefreshTokenError",
+    "TokenReuseError",
+    "PKCEPair",
+    "generate_pkce",
+    "OAuth2Client",
+    "JWKSVerifier",
+    "require_role",
+    "require_permission",
+    "RotatedToken",
+    "RefreshTokenManager",
+    "ObjectMeta",
+    "ObjectStorage",
+    "LocalStorage",
+    "S3Storage",
+    "RoomMember",
+    "RoomHub",
 ]
